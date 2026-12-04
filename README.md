@@ -8,6 +8,10 @@ actually has before and after buying: *how much of this can I get out, right now
 
 **Live demo: https://bag-check-sooty.vercel.app** (one-click demo wallets on the home page, including toly.sol).
 
+![Bag Check on toly.sol: wallet says $1.18M, selling it all gets $200K](docs/wallet.jpg)
+
+![Exit plan for a $23K LEAN bag: 16 slices get up to $4.5K more than one sell](docs/exit-plan.jpg)
+
 Built for the Superteam x CoinGecko **Long Tail** hackathon (Trading & Financial Markets track).
 
 ## What it does

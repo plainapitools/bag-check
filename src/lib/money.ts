@@ -3,7 +3,10 @@
 export type Quote = { usdOut: number; priceImpactPct: number; hops: number } | { error: string };
 
 /** Exit cost as text: a cost is "-x%", a gain is "+x%". */
-export const pct = (cost: number) => `${cost > 0 ? "-" : cost < 0 ? "+" : ""}${Math.abs(cost).toFixed(1)}%`;
+export const pct = (cost: number) => {
+  const r = Math.round(cost * 10) / 10; // sign follows the rounded value: no "-0.0%"
+  return `${r > 0 ? "-" : r < 0 ? "+" : ""}${Math.abs(r).toFixed(1)}%`;
+};
 
 /**
  * Wallet totals. A token with no sell route is worth $0 on exit, not its chart value.

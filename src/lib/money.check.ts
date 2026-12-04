@@ -26,6 +26,8 @@ assert.ok(t.lossPct < 0);
 assert.equal(pct(t.lossPct), "+0.2%");
 assert.equal(pct(25), "-25.0%");
 assert.equal(pct(0), "0.0%");
+assert.equal(pct(-0.03), "0.0%");
+assert.equal(pct(0.04), "0.0%");
 
 // Empty wallet.
 t = totals([], {});
