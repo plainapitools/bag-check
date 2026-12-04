@@ -15,7 +15,7 @@ export async function GET(req: Request) {
         <div style={{ color: "#8a9099", fontSize: 32, marginTop: 24 }}>Selling it all for USDC right now gets</div>
         <div style={{ display: "flex", alignItems: "baseline", gap: 32 }}>
           <div style={{ fontSize: 120, fontWeight: 800, color: "#5df2a3" }}>{usd(real)}</div>
-          <div style={{ fontSize: 56, fontWeight: 700, color: "#ff6b6b" }}>-{loss}%</div>
+          <div style={{ fontSize: 56, fontWeight: 700, color: "#ff6b6b" }}>{`-${loss}%`}</div>
         </div>
         <div style={{ marginTop: "auto", fontSize: 26, color: "#8a9099" }}>Bag Check · live Jupiter quotes · Data by CoinGecko API</div>
       </div>
