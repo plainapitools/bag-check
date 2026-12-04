@@ -1,15 +1,14 @@
 "use client";
 import { useEffect, useState } from "react";
 import styles from "./page.module.css";
+import { pct, totals, type Quote } from "@/lib/money";
 
 type Info = { name: string; symbol: string; image?: string; holdersCount?: number; top10Pct?: number; mintAuthority: boolean; freezeAuthority: boolean };
 type Row = { mint: string; raw: string; decimals: number; amount: number; price: number; chartUsd: number; info: Info | null; stable: boolean };
-type Quote = { usdOut: number; priceImpactPct: number; hops: number } | { error: string };
 type Bag = { wallet: string; rows: Row[]; hidden: { count: number; chartUsd: number }; unpriced: number };
 
 const usd = (n: number) =>
   n >= 1000 ? `$${Math.round(n).toLocaleString("en-US")}` : `$${n.toFixed(n < 10 ? 2 : 0)}`;
-const pct = (cost: number) => `${cost > 0 ? "-" : cost < 0 ? "+" : ""}${Math.abs(cost).toFixed(1)}%`;
 
 // Real mints of tickers that scam airdrops copy.
 const KNOWN: Record<string, string> = {
@@ -56,7 +55,7 @@ export default function Home() {
 
   function share() {
     const demo = DEMOS.find((d) => d.wallet === bag?.wallet);
-    const total = real + (chart - chartQuoted);
+    const total = exitUsd;
     const link = `${location.origin}/s?${new URLSearchParams({ w: bag!.wallet, c: String(Math.round(chart)), r: String(Math.round(total)), n: demo?.label ?? "" })}`;
     const text = `${demo ? `${demo.label}'s` : "My"} wallet says ${usd(chart)}. Selling it all right now gets ${usd(total)} (${pct(lossPct)}).`;
     window.open(`https://x.com/intent/post?${new URLSearchParams({ text, url: link })}`, "_blank");
@@ -83,13 +82,7 @@ export default function Home() {
   }
 
   const rows = bag?.rows ?? [];
-  const chart = rows.reduce((s, r) => s + r.chartUsd, 0);
-  // A token with no sell route is worth $0 on exit, not its chart value.
-  const quoted = rows.filter((r) => quotes[r.mint]);
-  const real = quoted.reduce((s, r) => { const q = quotes[r.mint]; return s + ("usdOut" in q ? q.usdOut : 0); }, 0);
-  const chartQuoted = quoted.reduce((s, r) => s + r.chartUsd, 0);
-  const lossPct = chartQuoted > 0 ? ((chartQuoted - real) / chartQuoted) * 100 : 0;
-  const allDone = quoted.length === rows.length;
+  const { chart, quotedCount, exitUsd, lossPct, allDone } = totals(rows, quotes);
 
   return (
     <main className={styles.main}>
@@ -115,12 +108,12 @@ export default function Home() {
         <>
           <section className={styles.totals}>
             <div><span>Wallet says</span><b>{usd(chart)}</b></div>
-            <div><span>You can actually get</span><b className={styles.real}>{quoted.length ? usd(real + (chart - chartQuoted)) : "..."}</b></div>
-            <div><span>{lossPct < 0 ? "Gained on exit" : "Lost to exit"}</span><b className={lossPct > 0 ? styles.loss : styles.real}>{quoted.length ? pct(lossPct) : "..."}</b></div>
+            <div><span>You can actually get</span><b className={styles.real}>{quotedCount ? usd(exitUsd) : "..."}</b></div>
+            <div><span>{lossPct < 0 ? "Gained on exit" : "Lost to exit"}</span><b className={lossPct > 0 ? styles.loss : styles.real}>{quotedCount ? pct(lossPct) : "..."}</b></div>
           </section>
           {allDone && <p><button type="button" className={styles.share} onClick={share}>Share on X</button></p>}
           <p className={styles.note}>
-            {!allDone ? `Quoting ${quoted.length + 1} of ${rows.length}... ` : ""}
+            {!allDone ? `Quoting ${quotedCount + 1} of ${rows.length}... ` : ""}
             Exit value = live Jupiter sell quote for your full balance into USDC.
             {bag.hidden.count > 0 && ` ${bag.hidden.count} smaller holdings (${usd(bag.hidden.chartUsd)}) not shown.`}
           </p>

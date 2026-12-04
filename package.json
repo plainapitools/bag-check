@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "check": "node src/lib/money.check.ts && node src/lib/capacity.check.ts"
   },
   "dependencies": {
     "next": "15.5.29",

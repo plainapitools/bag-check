@@ -57,10 +57,11 @@ npm install
 npm run dev                  # http://localhost:3000
 ```
 
-Logic check for the exit-capacity math (Node 22.6+):
+Checks for the money math (wallet totals, no-route tokens counted as $0, gain/loss signs, exit-capacity
+interpolation). Node 22.6+:
 
 ```bash
-node src/lib/capacity.check.ts
+npm run check
 ```
 
 ## Stack
