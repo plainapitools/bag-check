@@ -1,6 +1,6 @@
 // Run: node src/lib/money.check.ts  (Node 24 strips types)
 import assert from "node:assert";
-import { bestPlan, buyPerHour, costText, duration, planHours, pct, solSellable, solSlice, totals } from "./money.ts";
+import { bestPlan, buyPerHour, costText, duration, fastestPlan, planHours, pct, solSellable, solSlice, totals } from "./money.ts";
 
 const rows = [{ mint: "A", chartUsd: 1000 }, { mint: "B", chartUsd: 100 }, { mint: "C", chartUsd: 10 }];
 const q = (usdOut: number) => ({ usdOut, priceImpactPct: 0, hops: 1 });
@@ -46,7 +46,10 @@ assert.equal(bestPlan(opts, 1, Infinity)?.n, 16); // uncapped: biggest gain
 assert.equal(duration(Infinity), "forever (no buyers)");
 assert.equal(duration(30), "30 hours");
 assert.equal(duration(24 * 330), "11 months");
-assert.deepEqual(buyPerHour({ sells: 0, buys: 2, sellUsd: 0, buyUsd: 480, biggestSellUsd: 0, hours: 24 }, 1e6), { perHour: 20, from: "trades" });
+assert.deepEqual(buyPerHour({ sells: 4, buys: 6, sellUsd: 400, buyUsd: 480, biggestSellUsd: 100, hours: 24 }, 1e6), { perHour: 20, from: "trades" });
+assert.deepEqual(buyPerHour({ sells: 0, buys: 1, sellUsd: 0, buyUsd: 100, biggestSellUsd: 0, hours: 24 }, 4800), { perHour: 100, from: "volume" }); // 1 trade is noise
+assert.equal(fastestPlan(opts, 1)?.n, 4); // fewest slices with a gain
+assert.equal(fastestPlan([{ n: 2, sliceUsd: 50, totalUsd: 100, gainUsd: 0 }], 1), null);
 assert.deepEqual(buyPerHour(null, 4800), { perHour: 100, from: "volume" });
 assert.equal(costText(56000, 23783), "-57.5%, $32,217 below chart");
 assert.equal(costText(100, 100.2), "+0.2%");

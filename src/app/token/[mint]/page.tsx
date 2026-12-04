@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { use, useEffect, useState } from "react";
 import styles from "../../page.module.css";
-import { bestPlan, costText, duration, MAX_PLAN_HOURS, pct, planHours, usd, type SliceOption } from "@/lib/money";
+import { bestPlan, costText, duration, fastestPlan, MAX_PLAN_HOURS, pct, planHours, usd, type SliceOption } from "@/lib/money";
 
 type Rung = { sizeUsd: number; outUsd: number | null; costPct: number | null };
 type Pool = { address: string; name: string; dex: string; liquidityUsd: number; volume24h: number };
@@ -60,7 +60,8 @@ export default function TokenPage({ params, searchParams }: { params: Promise<{ 
         <div><span>Max sell at ≤10% cost</span><b>{cap(d.capacity.p10, d.rungs)}</b></div>
       </section>
 
-      {raw && <ExitPlan plan={plan} symbol={d.info.symbol} mint={mint} raw={raw} />}
+      {raw && <ExitPlan plan={plan} symbol={d.info.symbol} mint={mint} raw={raw}
+        sellersLead={!!d.flow && d.flow.sells + d.flow.buys >= 10 && d.flow.sellUsd > d.flow.buyUsd} />}
 
       <h2 className={styles.h2}>What each sell returns</h2>
       <p className={styles.note}>Exit cost = chart value minus what Jupiter&apos;s best route pays in USDC, so it includes DEX fees and price impact.</p>
@@ -113,13 +114,13 @@ export default function TokenPage({ params, searchParams }: { params: Promise<{ 
   );
 }
 
-function ExitPlan({ plan, symbol, mint, raw }: { plan: Plan | null; symbol: string; mint: string; raw: string }) {
+function ExitPlan({ plan, symbol, mint, raw, sellersLead }: { plan: Plan | null; symbol: string; mint: string; raw: string; sellersLead: boolean }) {
   if (!plan) return <><h2 className={styles.h2}>Your exit plan</h2><p className={styles.note}>Quoting your bag in slices...</p></>;
   if (plan.oneShotUsd == null) return <><h2 className={styles.h2}>Your exit plan</h2><p className={styles.verdict}>No route can buy your {symbol} right now, in one piece or in slices.</p></>;
   const { perHour, from } = plan.pace;
   // Only plans buyers can absorb within a week count; the rest are promises nobody can collect.
   const best = bestPlan(plan.options, perHour);
-  const slow = best ? null : bestPlan(plan.options, perHour, Infinity);
+  const slow = best ? null : fastestPlan(plan.options, perHour);
   const paceText = from === "trades"
     ? <>CoinGecko trades show about {usd(perHour * 24)} a day of buys over $100 in the main pool</>
     : <>At {usd(plan.volume24h)} 24h volume (CoinGecko), buyers bring roughly {usd(perHour * 24)} a day</>;
@@ -132,9 +133,10 @@ function ExitPlan({ plan, symbol, mint, raw }: { plan: Plan | null; symbol: stri
         {best
           ? <>Sell in <b>{best.n} slices over ~{duration(best.hours)}</b> and get up to <b className={styles.real}>{usd(best.gainUsd)} more</b> ({usd(best.totalUsd)} vs {usd(plan.oneShotUsd)} in one sell).</>
           : slow
-            ? <>Too thin to fix by slicing: {slow.n} slices would need {Number.isFinite(slow.hours) ? <><b className={styles.loss}>~{duration(slow.hours)}</b> of buying</> : <>buyers, and <b className={styles.loss}>none</b> bought over $100 lately</>}. One sell now gets {usd(plan.oneShotUsd)} ({costText(plan.chartUsd, plan.oneShotUsd)}).</>
+            ? <>Too thin to fix by slicing: {slow.n} slices would need {Number.isFinite(slow.hours) ? <><b className={styles.loss}>~{duration(slow.hours)}</b> of buying</> : <>buyers, and <b className={styles.loss}>none</b> showed up in the last 24h</>}. One sell now gets {usd(plan.oneShotUsd)} ({costText(plan.chartUsd, plan.oneShotUsd)}).</>
             : <>Slicing barely helps here: one sell gets {usd(plan.oneShotUsd)}. Liquidity is deep enough for your size.</>}
       </p>
+      {best && sellersLead && <p className={styles.loss}><b>Sellers lead right now:</b> recent sells over $100 outweigh buys in the main pool, so the price may not recover between slices and the plan can take longer and pay less.</p>}
       {(best || slow) && perHour > 0 && (
         <p className={styles.note}>
           Best case: it assumes the price fully recovers between slices, and only new buyers make that happen. {paceText}, so each slice&apos;s USDC takes

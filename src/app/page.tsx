@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import styles from "./page.module.css";
 import { pct, totals, usd, type Quote } from "@/lib/money";
+import { DEMOS } from "@/lib/demos";
 
 type Info = { name: string; symbol: string; image?: string; holdersCount?: number; top10Pct?: number; mintAuthority: boolean; freezeAuthority: boolean };
 type Row = { mint: string; raw: string; decimals: number; amount: number; price: number; chartUsd: number; info: Info | null; stable: boolean };
@@ -15,14 +16,6 @@ const KNOWN: Record<string, string> = {
   JUP: "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN",
   BONK: "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263",
 };
-
-// Public wallets for one-click demos.
-const DEMOS: { label: string; wallet: string }[] = [
-  { label: "toly.sol", wallet: "86xCnPeV69n6t3DnyGvkKobf9FdN2H9oiVDdaMpo2MMY" },
-  { label: "Memecoin whale", wallet: "4VRrnbtSs4yEKtsaqRXBu2evq9rhp3utXDsRgm16k5dd" },
-  { label: "Airdrop junk", wallet: "gasAx5Y917MYdmdnwiomwYDhmDKNGDJnN1MmEbxVdVw" },
-  { label: "Stablecoin wallet", wallet: "BkbtvEGSyCqChwzwA9KJFWdLd4RwW9Ps78WUgpQ1Qrun" },
-];
 
 function risks(info: Info | null, mint: string): string[] {
   if (!info) return [];
@@ -56,7 +49,7 @@ export default function Home() {
     const win = window.open("", "_blank"); // open now, before the await, so popup blockers allow it
     const r = await fetch("/api/share", {
       method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ wallet: bag!.wallet, name: demo?.label ?? "", quotes: rows.map((row) => ({ mint: row.mint, raw: row.raw, ...quotes[row.mint] })) }),
+      body: JSON.stringify({ wallet: bag!.wallet, quotes: rows.map((row) => ({ mint: row.mint, raw: row.raw, ...quotes[row.mint] })) }),
     });
     const d = await r.json().catch(() => ({ error: "Could not build the share link right now." }));
     if (!r.ok) { win?.close(); setErr(d.error); return; }
@@ -122,7 +115,7 @@ export default function Home() {
             {bag.hidden.count > 0 && ` ${bag.hidden.count} smaller holdings (${usd(bag.hidden.chartUsd)}) not shown.`}
           </p>
 
-          <table className={styles.table}>
+          <table className={`${styles.table} ${styles.wallet}`}>
             <thead><tr><th>Token</th><th>Chart value</th><th>Exit value</th><th>Exit cost</th><th>Risks</th></tr></thead>
             <tbody>
               {rows.map((r) => {

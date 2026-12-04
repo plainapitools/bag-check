@@ -8,5 +8,6 @@ export async function GET(req: Request) {
     return NextResponse.json({ error: "bad params" }, { status: 400 });
   const quote = await exitQuote(mint, raw);
   // Signed so /api/share can trust this quote later without asking Jupiter again.
-  return NextResponse.json({ ...quote, sig: sign(`${mint}:${raw}:${"usdOut" in quote ? quote.usdOut : 0}`) });
+  const t = Date.now();
+  return NextResponse.json({ ...quote, t, sig: sign(`${mint}:${raw}:${"usdOut" in quote ? quote.usdOut : 0}:${t}`) });
 }

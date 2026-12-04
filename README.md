@@ -28,7 +28,7 @@ Built for the Superteam x CoinGecko **Long Tail** hackathon (Trading & Financial
 **Exit check (token view).** Click any token to see:
 - **Your exit plan** (when opened from a wallet): your balance quoted as 1, 2, 4, 8 and 16 slices. It
   paces slices by real buying in the main pool (CoinGecko trades), only suggests plans that finish within
-  a week, and puts the time next to the extra dollars ("8 slices over ~3 days: +$4,506"). Too thin for
+  a week, and puts the time next to the extra dollars (e.g. "16 slices over ~3 hours: +$24,028"). Too thin for
   that? It says so. A sell button for the first slice shows its live cost and is hidden above 20%.
 - **What real traders just did**: recent sells and buys over $100 in the main pool, buy/sell pressure,
   and how your bag compares to the biggest recent sell.

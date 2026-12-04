@@ -28,7 +28,7 @@
 .foot { margin-top: 40px; color: var(--muted); font-size: 13px; }
 .foot a { color: var(--fg); }
 @media (max-width: 640px) {
-  .table th:nth-child(5), .table td:nth-child(5) { display: none; }
+  .wallet th:nth-child(5), .wallet td:nth-child(5) { display: none; }
   .riskInline { display: block; }
   .totals b { font-size: 24px; }
 }

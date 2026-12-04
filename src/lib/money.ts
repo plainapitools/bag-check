@@ -41,9 +41,9 @@ export type Flow = { sells: number; buys: number; sellUsd: number; buyUsd: numbe
 /** Longest exit plan we will suggest: one week of buying. */
 export const MAX_PLAN_HOURS = 24 * 7;
 
-/** Buy USD per hour: real trades over $100 in the main pool (CoinGecko) when we have them, else half of 24h volume. */
+/** Buy USD per hour: real trades over $100 in the main pool (CoinGecko) when there are 10+, else half of 24h volume. */
 export function buyPerHour(flow: Flow | null, volume24h: number): { perHour: number; from: "trades" | "volume" } {
-  if (flow && flow.hours > 0) return { perHour: flow.buyUsd / flow.hours, from: "trades" };
+  if (flow && flow.hours > 0 && flow.buys + flow.sells >= 10) return { perHour: flow.buyUsd / flow.hours, from: "trades" };
   return { perHour: volume24h / 2 / 24, from: "volume" };
 }
 
@@ -66,6 +66,12 @@ export function bestPlan(options: SliceOption[], perHour: number, maxHours = MAX
 
 export const duration = (h: number) =>
   !Number.isFinite(h) ? "forever (no buyers)" : h < 1 ? `${Math.max(1, Math.round(h * 60))} min` : h < 48 ? `${Math.round(h)} hours` : h < 24 * 60 ? `${Math.round(h / 24)} days` : h < 24 * 730 ? `${Math.round(h / 24 / 30)} months` : `${Math.round(h / 24 / 365)} years`;
+
+/** Fewest slices that still gain $1+, with its hours: the fairest "how long would it take" line. */
+export function fastestPlan(options: SliceOption[], perHour: number) {
+  const o = [...options].sort((a, b) => a.n - b.n).find((x) => x.gainUsd >= 1);
+  return o ? { ...o, hours: planHours(o, perHour) } : null;
+}
 
 /** Native SOL a sell may use: keep 0.01 SOL for fees and the temporary wrapped-SOL account. */
 export const SOL_FEE_RESERVE = BigInt(10_000_000);
