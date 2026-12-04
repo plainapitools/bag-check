@@ -60,7 +60,7 @@ export default function Home() {
     });
     const d = await r.json().catch(() => ({ error: "Could not build the share link right now." }));
     if (!r.ok) { win?.close(); setErr(d.error); return; }
-    const text = `${demo ? `${demo.label}'s` : "My"} wallet says ${usd(d.c)}. Selling it all right now gets ${usd(d.r)} (${pct(((d.c - d.r) / d.c) * 100)}).`;
+    const text = `${!demo ? "My wallet" : demo.label.endsWith("wallet") ? demo.label : `${demo.label}'s wallet`} says ${usd(d.c)}. Selling it all right now gets ${usd(d.r)} (${pct(((d.c - d.r) / d.c) * 100)}).`;
     const intent = `https://x.com/intent/post?${new URLSearchParams({ text, url: location.origin + d.url })}`;
     if (win) win.location.href = intent; else location.href = intent;
   }

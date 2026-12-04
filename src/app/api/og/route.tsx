@@ -27,7 +27,7 @@ export async function GET(req: Request) {
   return new ImageResponse(
     (
       <div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", justifyContent: "center", padding: 72, background: "#0b0d10", color: "#e8eaed", fontSize: 40 }}>
-        <div style={{ color: "#8a9099", fontSize: 32 }}>{who ? `${who}'s wallet says` : "My wallet says"}</div>
+        <div style={{ color: "#8a9099", fontSize: 32 }}>{who ? (who.endsWith("wallet") ? `${who} says` : `${who}'s wallet says`) : "My wallet says"}</div>
         <div style={{ fontSize: 96, fontWeight: 700, textDecoration: "line-through", color: "#8a9099" }}>{usd(chart)}</div>
         <div style={{ color: "#8a9099", fontSize: 32, marginTop: 24 }}>Selling it all for USDC right now gets</div>
         <div style={{ display: "flex", alignItems: "baseline", gap: 32 }}>
