@@ -138,7 +138,10 @@ export default function Home() {
                       <span className={styles.riskInline}>{risks(r.info, r.mint).join(" · ")}</span>
                     </td>
                     <td>{usd(r.chartUsd)}</td>
-                    <td>{!q ? "..." : "error" in q ? <span className={styles.dead}>No route</span> : usd(q.usdOut)}</td>
+                    <td>
+                      {!q ? "..." : "error" in q ? <span className={styles.dead}>No route</span> : usd(q.usdOut)}
+                      {q && <span className={styles.bar}><i style={{ width: `${"usdOut" in q ? Math.max(0, Math.min(100, (q.usdOut / r.chartUsd) * 100)) : 0}%` }} /></span>}
+                    </td>
                     <td className={cost != null && cost > 5 ? styles.loss : ""}>
                       {cost == null ? "" : pct(cost)}
                       {cost != null && cost > 3 && <> <a className={styles.plan} href={`/token/${r.mint}?raw=${r.raw}&d=${r.decimals}`}>Exit plan</a></>}
