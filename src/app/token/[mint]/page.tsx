@@ -115,19 +115,20 @@ function ExitPlan({ plan, symbol }: { plan: Plan | null; symbol: string }) {
   if (!plan) return <><h2 className={styles.h2}>Your exit plan</h2><p className={styles.note}>Quoting your bag in slices...</p></>;
   if (plan.oneShotUsd == null) return <><h2 className={styles.h2}>Your exit plan</h2><p className={styles.verdict}>No route can buy your {symbol} right now, in one piece or in slices.</p></>;
   const best = plan.options.reduce<Plan["options"][number] | null>((b, o) => (o.gainUsd > (b?.gainUsd ?? 0) ? o : b), null);
-  const perMin = plan.volume24h / 1440;
-  const minutes = best && perMin > 0 ? Math.ceil(best.sliceUsd / perMin) : null;
+  // Only new buyers lift the price back after a slice. Roughly half of 24h volume is buying.
+  const buyPerMin = plan.volume24h / 2 / 1440;
+  const minutes = best && buyPerMin > 0 ? Math.ceil(best.sliceUsd / buyPerMin) : null;
   return (
     <>
       <h2 className={styles.h2}>Your exit plan</h2>
       <p className={styles.verdict}>
         {best && best.gainUsd >= 1
-          ? <>Sell in <b>{best.n} slices</b> instead of one go and get about <b className={styles.real}>{usd(best.gainUsd)} more</b> ({usd(best.totalUsd)} vs {usd(plan.oneShotUsd)}).</>
+          ? <>Sell in <b>{best.n} slices</b> instead of one go and get up to <b className={styles.real}>{usd(best.gainUsd)} more</b> ({usd(best.totalUsd)} vs {usd(plan.oneShotUsd)}).</>
           : <>Slicing barely helps here: one sell gets {usd(plan.oneShotUsd)}. Liquidity is deep enough for your size.</>}
       </p>
       {best && best.gainUsd >= 1 && minutes != null && (
         <p className={styles.note}>
-          Wait between slices so arbitrage can refill the pools. At {usd(plan.volume24h)} 24h volume (CoinGecko), one {usd(best.sliceUsd)} slice equals about {minutes} min of normal trading, so space slices at least that far apart. Assumes price holds; it is a plan, not a promise.
+          This is the best case: it assumes the price fully recovers between slices. Only new buyers make that happen. At {usd(plan.volume24h)} 24h volume (CoinGecko), buyers bring in roughly {usd(plan.volume24h / 2)} a day, so one {usd(best.sliceUsd)} slice needs at least {minutes >= 120 ? `${Math.round(minutes / 60)} hours` : `${minutes} min`} of buying to be absorbed. If sellers outnumber buyers, expect less.
         </p>
       )}
       <table className={styles.table}>

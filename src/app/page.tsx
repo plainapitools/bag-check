@@ -2,14 +2,14 @@
 import { useEffect, useState } from "react";
 import styles from "./page.module.css";
 
-type Info = { name: string; symbol: string; image?: string; top10Pct?: number; mintAuthority: boolean; freezeAuthority: boolean };
+type Info = { name: string; symbol: string; image?: string; holdersCount?: number; top10Pct?: number; mintAuthority: boolean; freezeAuthority: boolean };
 type Row = { mint: string; raw: string; decimals: number; amount: number; price: number; chartUsd: number; info: Info | null; stable: boolean };
 type Quote = { usdOut: number; priceImpactPct: number; hops: number } | { error: string };
 type Bag = { wallet: string; rows: Row[]; hidden: { count: number; chartUsd: number }; unpriced: number };
 
 const usd = (n: number) =>
   n >= 1000 ? `$${Math.round(n).toLocaleString("en-US")}` : `$${n.toFixed(n < 10 ? 2 : 0)}`;
-const pct = (n: number) => `${n > 0 ? "-" : ""}${Math.abs(n).toFixed(1)}%`;
+const pct = (cost: number) => `${cost > 0 ? "-" : cost < 0 ? "+" : ""}${Math.abs(cost).toFixed(1)}%`;
 
 // Real mints of tickers that scam airdrops copy.
 const KNOWN: Record<string, string> = {
@@ -33,6 +33,8 @@ function risks(info: Info | null, mint: string): string[] {
   const r: string[] = [];
   const real = KNOWN[info.symbol?.toUpperCase()];
   if (real && real !== mint) r.push(`Fake ${info.symbol.toUpperCase()}`);
+  if (Object.values(KNOWN).includes(mint)) return r;
+  if (info.holdersCount != null && info.holdersCount < 100) r.push(`Only ${info.holdersCount} holders`);
   if (info.mintAuthority) r.push("Dev can still mint");
   if (info.freezeAuthority) r.push("Dev can freeze");
   if (info.top10Pct != null && info.top10Pct > 50) r.push(`Top 10 hold ${Math.round(info.top10Pct)}%`);
@@ -114,7 +116,7 @@ export default function Home() {
           <section className={styles.totals}>
             <div><span>Wallet says</span><b>{usd(chart)}</b></div>
             <div><span>You can actually get</span><b className={styles.real}>{quoted.length ? usd(real + (chart - chartQuoted)) : "..."}</b></div>
-            <div><span>Lost to exit</span><b className={styles.loss}>{quoted.length ? pct(lossPct) : "..."}</b></div>
+            <div><span>{lossPct < 0 ? "Gained on exit" : "Lost to exit"}</span><b className={lossPct > 0 ? styles.loss : styles.real}>{quoted.length ? pct(lossPct) : "..."}</b></div>
           </section>
           {allDone && <p><button type="button" className={styles.share} onClick={share}>Share on X</button></p>}
           <p className={styles.note}>

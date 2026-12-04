@@ -136,7 +136,7 @@ export async function pools(mint: string): Promise<Pool[]> {
   const { base, headers } = cgBase();
   return cached(`pl:${mint}`, 120_000, async () => {
     const d = await getJson(`${base}/networks/solana/tokens/${mint}/pools?page=1`, { headers });
-    return (d.data ?? []).slice(0, 8).map((p: any) => ({
+    return (d.data ?? []).filter((p: any) => Number(p.attributes.reserve_in_usd ?? 0) >= 1000).slice(0, 8).map((p: any) => ({
       address: p.attributes.address, name: p.attributes.name,
       dex: p.relationships?.dex?.data?.id ?? "?",
       liquidityUsd: Number(p.attributes.reserve_in_usd ?? 0),
