@@ -102,7 +102,7 @@ export default function Home() {
                     <td className={styles.tok}>
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       {r.info?.image && <img src={r.info.image} alt="" width={22} height={22} />}
-                      <a href={`/token/${r.mint}?raw=${r.raw}`}>{r.info?.symbol ?? r.mint.slice(0, 6)}</a>
+                      <a href={`/token/${r.mint}`}>{r.info?.symbol ?? r.mint.slice(0, 6)}</a>
                     </td>
                     <td>{usd(r.chartUsd)}</td>
                     <td>{!q ? "..." : "error" in q ? <span className={styles.dead}>No route</span> : usd(q.usdOut)}</td>

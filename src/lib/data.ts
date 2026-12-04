@@ -128,3 +128,50 @@ export async function exitQuote(mint: string, raw: string): Promise<ExitQuote> {
     }
   });
 }
+
+export type Pool = { address: string; name: string; dex: string; liquidityUsd: number; volume24h: number; createdAt?: string };
+
+/** Top DEX pools of a token by liquidity (CoinGecko on-chain). */
+export async function pools(mint: string): Promise<Pool[]> {
+  const { base, headers } = cgBase();
+  return cached(`pl:${mint}`, 120_000, async () => {
+    const d = await getJson(`${base}/networks/solana/tokens/${mint}/pools?page=1`, { headers });
+    return (d.data ?? []).slice(0, 8).map((p: any) => ({
+      address: p.attributes.address, name: p.attributes.name,
+      dex: p.relationships?.dex?.data?.id ?? "?",
+      liquidityUsd: Number(p.attributes.reserve_in_usd ?? 0),
+      volume24h: Number(p.attributes.volume_usd?.h24 ?? 0),
+      createdAt: p.attributes.pool_created_at ?? undefined,
+    }));
+  });
+}
+
+export type Rung = { sizeUsd: number; outUsd: number | null; costPct: number | null };
+
+/** Sell-size ladder: what each USD-sized sell returns, via Jupiter. */
+export async function ladder(mint: string, decimals: number, priceUsd: number, sizes = [25, 100, 1000, 5000, 25000, 100000]): Promise<Rung[]> {
+  const out: Rung[] = [];
+  for (const sizeUsd of sizes) {
+    const raw = BigInt(Math.floor((sizeUsd / priceUsd) * 10 ** decimals)).toString();
+    const q = await exitQuote(mint, raw);
+    if ("error" in q) { out.push({ sizeUsd, outUsd: null, costPct: null }); break; }
+    out.push({ sizeUsd, outUsd: q.usdOut, costPct: ((sizeUsd - q.usdOut) / sizeUsd) * 100 });
+    if ((sizeUsd - q.usdOut) / sizeUsd > 0.5) break; // past 50% loss, bigger sizes add nothing
+  }
+  return out;
+}
+
+/** Largest sell size (USD) whose exit cost stays at or under `maxPct`, interpolated between rungs. */
+export function capacity(rungs: Rung[], maxPct: number): number | null {
+  let prev: Rung | null = null;
+  for (const r of rungs) {
+    if (r.costPct == null) return prev ? prev.sizeUsd : null;
+    if (r.costPct > maxPct) {
+      if (!prev || prev.costPct == null) return null;
+      const t = (maxPct - prev.costPct) / (r.costPct - prev.costPct);
+      return prev.sizeUsd + t * (r.sizeUsd - prev.sizeUsd);
+    }
+    prev = r;
+  }
+  return prev ? prev.sizeUsd : null; // never crossed: at least the biggest size tested
+}
