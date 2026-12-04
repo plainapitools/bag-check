@@ -52,6 +52,7 @@ export default function TokenPage({ params }: { params: Promise<{ mint: string }
       </section>
 
       <h2 className={styles.h2}>What each sell returns</h2>
+      <p className={styles.note}>Exit cost = chart value minus what Jupiter&apos;s best route pays in USDC, so it includes DEX fees and price impact.</p>
       <table className={styles.table}>
         <thead><tr><th>You sell</th><th>You get (USDC)</th><th>Exit cost</th></tr></thead>
         <tbody>
