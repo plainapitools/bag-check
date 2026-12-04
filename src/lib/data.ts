@@ -120,7 +120,9 @@ export async function exitQuote(mint: string, raw: string): Promise<ExitQuote> {
   if (mint === USDC) return { usdOut: Number(raw) / 1e6, priceImpactPct: 0, hops: 0 };
   const headers: Record<string, string> = process.env.JUPITER_API_KEY ? { "x-api-key": process.env.JUPITER_API_KEY } : {};
   const url = `https://api.jup.ag/swap/v1/quote?inputMint=${mint}&outputMint=${USDC}&amount=${raw}&slippageBps=5000&restrictIntermediateTokens=true`;
-  return cached(`q:${mint}:${raw}`, 30_000, async () => {
+  // Jupiter's router flips between routes on thin tokens (SPDR: ~$24K vs ~$32K for the same sell), so ask 3 times and keep the
+  // lowest: an exit value must not be luckier than the typical route. Cached 2 min so the wallet table and exit plan agree.
+  const one = async (): Promise<ExitQuote> => {
     try {
       const d = await getJson(url, { headers });
       if (d.error) return { error: d.errorCode || d.error };
@@ -128,6 +130,11 @@ export async function exitQuote(mint: string, raw: string): Promise<ExitQuote> {
     } catch (e) {
       return { error: String((e as Error).message) };
     }
+  };
+  return cached(`q:${mint}:${raw}`, 120_000, async () => {
+    const qs = await Promise.all([one(), one(), one()]);
+    const ok = qs.filter((q): q is Exclude<ExitQuote, { error: string }> => "usdOut" in q);
+    return ok.length ? ok.reduce((m, q) => (q.usdOut < m.usdOut ? q : m)) : qs[0];
   });
 }
 
