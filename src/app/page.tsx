@@ -1,95 +1,124 @@
-import Image from "next/image";
+"use client";
+import { useState } from "react";
 import styles from "./page.module.css";
 
-export default function Home() {
-  return (
-    <div className={styles.page}>
-      <main className={styles.main}>
-        <Image
-          className={styles.logo}
-          src="/next.svg"
-          alt="Next.js logo"
-          width={180}
-          height={38}
-          priority
-        />
-        <ol>
-          <li>
-            Get started by editing <code>src/app/page.tsx</code>.
-          </li>
-          <li>Save and see your changes instantly.</li>
-        </ol>
+type Info = { name: string; symbol: string; image?: string; top10Pct?: number; mintAuthority: boolean; freezeAuthority: boolean };
+type Row = { mint: string; raw: string; amount: number; price: number; chartUsd: number; info: Info | null; stable: boolean };
+type Quote = { usdOut: number; priceImpactPct: number; hops: number } | { error: string };
+type Bag = { wallet: string; rows: Row[]; hidden: { count: number; chartUsd: number }; unpriced: number };
 
-        <div className={styles.ctas}>
-          <a
-            className={styles.primary}
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className={styles.logo}
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={20}
-              height={20}
-            />
-            Deploy now
-          </a>
-          <a
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-            className={styles.secondary}
-          >
-            Read our docs
-          </a>
-        </div>
-      </main>
-      <footer className={styles.footer}>
-        <a
-          href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/file.svg"
-            alt="File icon"
-            width={16}
-            height={16}
-          />
-          Learn
-        </a>
-        <a
-          href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/window.svg"
-            alt="Window icon"
-            width={16}
-            height={16}
-          />
-          Examples
-        </a>
-        <a
-          href="https://nextjs.org?utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/globe.svg"
-            alt="Globe icon"
-            width={16}
-            height={16}
-          />
-          Go to nextjs.org →
-        </a>
+const usd = (n: number) =>
+  n >= 1000 ? `$${Math.round(n).toLocaleString("en-US")}` : `$${n.toFixed(n < 10 ? 2 : 0)}`;
+const pct = (n: number) => `${n > 0 ? "-" : ""}${Math.abs(n).toFixed(1)}%`;
+
+// Real mints of tickers that scam airdrops copy.
+const KNOWN: Record<string, string> = {
+  USDC: "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+  USDT: "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB",
+  SOL: "So11111111111111111111111111111111111111112",
+  JUP: "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN",
+  BONK: "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263",
+};
+
+function risks(info: Info | null, mint: string): string[] {
+  if (!info) return [];
+  const r: string[] = [];
+  const real = KNOWN[info.symbol?.toUpperCase()];
+  if (real && real !== mint) r.push(`Fake ${info.symbol.toUpperCase()}`);
+  if (info.mintAuthority) r.push("Dev can still mint");
+  if (info.freezeAuthority) r.push("Dev can freeze");
+  if (info.top10Pct != null && info.top10Pct > 50) r.push(`Top 10 hold ${Math.round(info.top10Pct)}%`);
+  return r;
+}
+
+export default function Home() {
+  const [wallet, setWallet] = useState("");
+  const [bag, setBag] = useState<Bag | null>(null);
+  const [quotes, setQuotes] = useState<Record<string, Quote>>({});
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+
+  async function check(e?: React.FormEvent) {
+    e?.preventDefault();
+    setErr(""); setBag(null); setQuotes({}); setBusy(true);
+    try {
+      const r = await fetch(`/api/bag?wallet=${encodeURIComponent(wallet.trim())}`);
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.error);
+      setBag(d);
+      // One quote at a time: keeps us inside Jupiter's rate limit and lets the bag "shrink" live.
+      for (const row of d.rows as Row[]) {
+        const q = await fetch(`/api/exit?mint=${row.mint}&raw=${row.raw}`).then((x) => x.json());
+        setQuotes((prev) => ({ ...prev, [row.mint]: q }));
+      }
+    } catch (e) {
+      setErr((e as Error).message || "Something broke");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const rows = bag?.rows ?? [];
+  const chart = rows.reduce((s, r) => s + r.chartUsd, 0);
+  const done = rows.filter((r) => quotes[r.mint] && "usdOut" in quotes[r.mint]);
+  const real = done.reduce((s, r) => s + (quotes[r.mint] as { usdOut: number }).usdOut, 0);
+  const chartDone = done.reduce((s, r) => s + r.chartUsd, 0);
+  const lossPct = chartDone > 0 ? ((chartDone - real) / chartDone) * 100 : 0;
+
+  return (
+    <main className={styles.main}>
+      <header className={styles.head}>
+        <h1>Bag Check</h1>
+        <p>Your wallet shows chart value. This shows what you would actually get if you sold everything for USDC right now.</p>
+      </header>
+
+      <form onSubmit={check} className={styles.form}>
+        <input value={wallet} onChange={(e) => setWallet(e.target.value)} placeholder="Paste a Solana wallet address" spellCheck={false} />
+        <button disabled={busy || !wallet.trim()}>{busy ? "Checking..." : "Check bag"}</button>
+      </form>
+      {err && <p className={styles.err}>{err}</p>}
+
+      {bag && (
+        <>
+          <section className={styles.totals}>
+            <div><span>Wallet says</span><b>{usd(chart)}</b></div>
+            <div><span>You can actually get</span><b className={styles.real}>{done.length ? usd(real + (chart - chartDone)) : "..."}</b></div>
+            <div><span>Lost to exit</span><b className={styles.loss}>{done.length ? pct(lossPct) : "..."}</b></div>
+          </section>
+          <p className={styles.note}>
+            {done.length < rows.length ? `Quoting ${done.length + 1} of ${rows.length}... ` : ""}
+            Exit value = live Jupiter sell quote for your full balance into USDC.
+            {bag.hidden.count > 0 && ` ${bag.hidden.count} smaller holdings (${usd(bag.hidden.chartUsd)}) not shown.`}
+          </p>
+
+          <table className={styles.table}>
+            <thead><tr><th>Token</th><th>Chart value</th><th>Exit value</th><th>Exit cost</th><th>Risks</th></tr></thead>
+            <tbody>
+              {rows.map((r) => {
+                const q = quotes[r.mint];
+                const cost = q && "usdOut" in q ? ((r.chartUsd - q.usdOut) / r.chartUsd) * 100 : null;
+                return (
+                  <tr key={r.mint}>
+                    <td className={styles.tok}>
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      {r.info?.image && <img src={r.info.image} alt="" width={22} height={22} />}
+                      <a href={`/token/${r.mint}?raw=${r.raw}`}>{r.info?.symbol ?? r.mint.slice(0, 6)}</a>
+                    </td>
+                    <td>{usd(r.chartUsd)}</td>
+                    <td>{!q ? "..." : "error" in q ? <span className={styles.dead}>No route</span> : usd(q.usdOut)}</td>
+                    <td className={cost != null && cost > 5 ? styles.loss : ""}>{cost == null ? "" : pct(cost)}</td>
+                    <td className={styles.risk}>{risks(r.info, r.mint).join(" · ")}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </>
+      )}
+
+      <footer className={styles.foot}>
+        Data by <a href="https://www.coingecko.com/en/api">CoinGecko API</a> · Exit quotes by Jupiter · Balances from Solana RPC · Read-only, never asks you to sign anything.
       </footer>
-    </div>
+    </main>
   );
 }
