@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { use, useEffect, useState } from "react";
 import styles from "../../page.module.css";
-import { bestPlan, costText, duration, MAX_PLAN_HOURS, pct, usd, type SliceOption } from "@/lib/money";
+import { bestPlan, costText, duration, MAX_PLAN_HOURS, pct, planHours, usd, type SliceOption } from "@/lib/money";
 
 type Rung = { sizeUsd: number; outUsd: number | null; costPct: number | null };
 type Pool = { address: string; name: string; dex: string; liquidityUsd: number; volume24h: number };
@@ -82,7 +82,7 @@ export default function TokenPage({ params, searchParams }: { params: Promise<{ 
           <h2 className={styles.h2}>What real traders just did (latest trades over $100, main pool)</h2>
           <ul className={styles.facts}>
             {d.flow.sells + d.flow.buys < 10
-              ? <li>Only <b>{d.flow.sells + d.flow.buys}</b> trades over $100 lately ({d.flow.sells} sells, {d.flow.buys} buys): too few to tell if buyers or sellers lead.</li>
+              ? <li>Only <b>{d.flow.sells + d.flow.buys}</b> {d.flow.sells + d.flow.buys === 1 ? "trade" : "trades"} over $100 lately ({d.flow.sells} sells, {d.flow.buys} buys): too few to tell if buyers or sellers lead.</li>
               : <li><b>{d.flow.sells}</b> sells over $100 ({usd(d.flow.sellUsd)}) vs <b>{d.flow.buys}</b> buys ({usd(d.flow.buyUsd)}): {d.flow.sellUsd > d.flow.buyUsd ? <b className={styles.loss}>more selling than buying</b> : "buyers outweigh sellers"}.</li>}
             {d.flow.sells > 0 && <li>Biggest single sell: <b>{usd(d.flow.biggestSellUsd)}</b>.{plan && plan.chartUsd > d.flow.biggestSellUsd && d.flow.biggestSellUsd > 0 ? <> Your bag ({usd(plan.chartUsd)}) is <b className={styles.loss}>{Math.round(plan.chartUsd / d.flow.biggestSellUsd)}x bigger</b> than any recent sell here.</> : ""}</li>}
           </ul>
@@ -153,11 +153,11 @@ function ExitPlan({ plan, symbol, mint, raw }: { plan: Plan | null; symbol: stri
         )
         : <p className={styles.note}>Even one slice costs {costText(best.sliceUsd, sliceOut)}, so there is no sell button here. Smaller sells or waiting for more buyers lose less.</p>)}
       <table className={styles.table}>
-        <thead><tr><th>Slices</th><th>Each slice</th><th>Total you get</th><th>vs one sell</th></tr></thead>
+        <thead><tr><th>Slices</th><th>Each slice</th><th>Total you get</th><th>vs one sell</th><th>Buying time</th></tr></thead>
         <tbody>
-          <tr><td>1</td><td>{usd(plan.chartUsd)}</td><td>{usd(plan.oneShotUsd)}</td><td></td></tr>
+          <tr><td>1</td><td>{usd(plan.chartUsd)}</td><td>{usd(plan.oneShotUsd)}</td><td></td><td>now</td></tr>
           {plan.options.map((o) => (
-            <tr key={o.n}><td>{o.n}</td><td>{usd(o.sliceUsd)}</td><td>{usd(o.totalUsd)}</td><td className={o.gainUsd > 0 ? styles.real : ""}>{o.gainUsd >= 0 ? "+" : "-"}{usd(Math.abs(o.gainUsd))}</td></tr>
+            <tr key={o.n}><td>{o.n}</td><td>{usd(o.sliceUsd)}</td><td>{usd(o.totalUsd)}</td><td className={o.gainUsd > 0 ? styles.real : ""}>{o.gainUsd >= 0 ? "+" : "-"}{usd(Math.abs(o.gainUsd))}</td><td className={planHours(o, perHour) > MAX_PLAN_HOURS ? styles.loss : ""}>{duration(planHours(o, perHour))}</td></tr>
           ))}
         </tbody>
       </table>
