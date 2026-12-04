@@ -18,7 +18,8 @@
 .table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 .table th { text-align: left; color: var(--muted); font-weight: 500; font-size: 13px; padding: 8px 10px; border-bottom: 1px solid var(--line); }
 .table td { padding: 12px 10px; border-bottom: 1px solid var(--line); vertical-align: middle; }
-.tok { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+.tok { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-weight: 600; }
+.riskInline { display: none; color: var(--bad); font-size: 12px; font-weight: 400; flex-basis: 100%; }
 .tok img { border-radius: 50%; }
 .tok a { color: var(--fg); text-decoration: none; }
 .tok a:hover { text-decoration: underline; }
@@ -28,6 +29,7 @@
 .foot a { color: var(--fg); }
 @media (max-width: 640px) {
   .table th:nth-child(5), .table td:nth-child(5) { display: none; }
+  .riskInline { display: block; }
   .totals b { font-size: 24px; }
 }
 .verdict { font-size: 20px; line-height: 1.4; margin: 0 0 8px; }

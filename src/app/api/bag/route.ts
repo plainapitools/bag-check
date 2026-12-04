@@ -24,6 +24,7 @@ export async function GET(req: Request) {
       unpriced: hs.length - priced.length,
     });
   } catch (e) {
-    return NextResponse.json({ error: String((e as Error).message) }, { status: 502 });
+    console.error(e);
+    return NextResponse.json({ error: "Could not read this wallet right now. Check the address and try again." }, { status: 502 });
   }
 }

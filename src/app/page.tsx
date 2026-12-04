@@ -60,10 +60,12 @@ export default function Home() {
 
   const rows = bag?.rows ?? [];
   const chart = rows.reduce((s, r) => s + r.chartUsd, 0);
-  const done = rows.filter((r) => quotes[r.mint] && "usdOut" in quotes[r.mint]);
-  const real = done.reduce((s, r) => s + (quotes[r.mint] as { usdOut: number }).usdOut, 0);
-  const chartDone = done.reduce((s, r) => s + r.chartUsd, 0);
-  const lossPct = chartDone > 0 ? ((chartDone - real) / chartDone) * 100 : 0;
+  // A token with no sell route is worth $0 on exit, not its chart value.
+  const quoted = rows.filter((r) => quotes[r.mint]);
+  const real = quoted.reduce((s, r) => { const q = quotes[r.mint]; return s + ("usdOut" in q ? q.usdOut : 0); }, 0);
+  const chartQuoted = quoted.reduce((s, r) => s + r.chartUsd, 0);
+  const lossPct = chartQuoted > 0 ? ((chartQuoted - real) / chartQuoted) * 100 : 0;
+  const allDone = quoted.length === rows.length;
 
   return (
     <main className={styles.main}>
@@ -78,15 +80,16 @@ export default function Home() {
       </form>
       {err && <p className={styles.err}>{err}</p>}
 
-      {bag && (
+      {bag && rows.length === 0 && <p className={styles.note}>No tokens worth $1 or more in this wallet.</p>}
+      {bag && rows.length > 0 && (
         <>
           <section className={styles.totals}>
             <div><span>Wallet says</span><b>{usd(chart)}</b></div>
-            <div><span>You can actually get</span><b className={styles.real}>{done.length ? usd(real + (chart - chartDone)) : "..."}</b></div>
-            <div><span>Lost to exit</span><b className={styles.loss}>{done.length ? pct(lossPct) : "..."}</b></div>
+            <div><span>You can actually get</span><b className={styles.real}>{quoted.length ? usd(real + (chart - chartQuoted)) : "..."}</b></div>
+            <div><span>Lost to exit</span><b className={styles.loss}>{quoted.length ? pct(lossPct) : "..."}</b></div>
           </section>
           <p className={styles.note}>
-            {done.length < rows.length ? `Quoting ${done.length + 1} of ${rows.length}... ` : ""}
+            {!allDone ? `Quoting ${quoted.length + 1} of ${rows.length}... ` : ""}
             Exit value = live Jupiter sell quote for your full balance into USDC.
             {bag.hidden.count > 0 && ` ${bag.hidden.count} smaller holdings (${usd(bag.hidden.chartUsd)}) not shown.`}
           </p>
@@ -103,6 +106,7 @@ export default function Home() {
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       {r.info?.image && <img src={r.info.image} alt="" width={22} height={22} />}
                       <a href={`/token/${r.mint}`}>{r.info?.symbol ?? r.mint.slice(0, 6)}</a>
+                      <span className={styles.riskInline}>{risks(r.info, r.mint).join(" · ")}</span>
                     </td>
                     <td>{usd(r.chartUsd)}</td>
                     <td>{!q ? "..." : "error" in q ? <span className={styles.dead}>No route</span> : usd(q.usdOut)}</td>

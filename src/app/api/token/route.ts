@@ -16,7 +16,8 @@ export async function GET(req: Request) {
       capacity: { p1: capacity(rungs, 1), p5: capacity(rungs, 5), p10: capacity(rungs, 10) },
     });
   } catch (e) {
-    return NextResponse.json({ error: String((e as Error).message) }, { status: 502 });
+    console.error(e);
+    return NextResponse.json({ error: "Could not load this token. It may be too new or not traded on a DEX." }, { status: 502 });
   }
 }
 
