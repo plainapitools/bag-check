@@ -2,10 +2,11 @@
 import Link from "next/link";
 import { use, useEffect, useState } from "react";
 import styles from "../../page.module.css";
+import { bestPlan, costText, duration, MAX_PLAN_HOURS, pct, usd, type SliceOption } from "@/lib/money";
 
 type Rung = { sizeUsd: number; outUsd: number | null; costPct: number | null };
 type Pool = { address: string; name: string; dex: string; liquidityUsd: number; volume24h: number };
-type Plan = { chartUsd: number; volume24h: number; oneShotUsd: number | null; options: { n: number; sliceUsd: number; totalUsd: number; gainUsd: number }[] };
+type Plan = { chartUsd: number; volume24h: number; pace: { perHour: number; from: "trades" | "volume" }; oneShotUsd: number | null; options: SliceOption[] };
 type Data = {
   mint: string; price: number; rungs: Rung[]; pools: Pool[];
   flow: { sells: number; buys: number; sellUsd: number; buyUsd: number; biggestSellUsd: number } | null;
@@ -13,20 +14,19 @@ type Data = {
   info: { name: string; symbol: string; image?: string; holdersCount?: number; top10Pct?: number; mintAuthority: boolean; freezeAuthority: boolean };
 };
 
-const usd = (n: number) => (n >= 1000 ? `$${Math.round(n).toLocaleString("en-US")}` : `$${n.toFixed(n < 10 ? 2 : 0)}`);
 const cap = (n: number | null, rungs: Rung[]) => (n == null ? `Under ${usd(rungs[0]?.sizeUsd ?? 25)}` : usd(n));
 
-export default function TokenPage({ params, searchParams }: { params: Promise<{ mint: string }>; searchParams: Promise<{ raw?: string; d?: string }> }) {
+export default function TokenPage({ params, searchParams }: { params: Promise<{ mint: string }>; searchParams: Promise<{ raw?: string }> }) {
   const { mint } = use(params);
-  const { raw, d: dec } = use(searchParams);
+  const { raw } = use(searchParams);
   const [d, setD] = useState<Data | null>(null);
   const [plan, setPlan] = useState<Plan | null>(null);
   const [err, setErr] = useState("");
 
   useEffect(() => {
-    if (!raw || !dec) return;
-    fetch(`/api/plan?mint=${mint}&raw=${raw}&decimals=${dec}`).then((r) => (r.ok ? r.json() : null)).then(setPlan).catch(() => {});
-  }, [mint, raw, dec]);
+    if (!raw) return;
+    fetch(`/api/plan?mint=${mint}&raw=${raw}`).then((r) => (r.ok ? r.json() : null)).then(setPlan).catch(() => {});
+  }, [mint, raw]);
 
   useEffect(() => {
     fetch(`/api/token?mint=${mint}`)
@@ -60,7 +60,7 @@ export default function TokenPage({ params, searchParams }: { params: Promise<{ 
         <div><span>Max sell at ≤10% cost</span><b>{cap(d.capacity.p10, d.rungs)}</b></div>
       </section>
 
-      {raw && <ExitPlan plan={plan} symbol={d.info.symbol} mint={mint} />}
+      {raw && <ExitPlan plan={plan} symbol={d.info.symbol} mint={mint} raw={raw} />}
 
       <h2 className={styles.h2}>What each sell returns</h2>
       <p className={styles.note}>Exit cost = chart value minus what Jupiter&apos;s best route pays in USDC, so it includes DEX fees and price impact.</p>
@@ -71,7 +71,7 @@ export default function TokenPage({ params, searchParams }: { params: Promise<{ 
             <tr key={r.sizeUsd}>
               <td>{usd(r.sizeUsd)}</td>
               <td>{r.outUsd == null ? <span className={styles.dead}>No route</span> : usd(r.outUsd)}</td>
-              <td className={r.costPct != null && r.costPct > 5 ? styles.loss : ""}>{r.costPct == null ? "" : `-${r.costPct.toFixed(1)}%`}</td>
+              <td className={r.costPct != null && r.costPct > 5 ? styles.loss : ""}>{r.costPct == null ? "" : pct(r.costPct)}</td>
             </tr>
           ))}
         </tbody>
@@ -81,8 +81,10 @@ export default function TokenPage({ params, searchParams }: { params: Promise<{ 
         <>
           <h2 className={styles.h2}>What real traders just did (latest trades over $100, main pool)</h2>
           <ul className={styles.facts}>
-            <li><b>{d.flow.sells}</b> sells over $100 ({usd(d.flow.sellUsd)}) vs <b>{d.flow.buys}</b> buys ({usd(d.flow.buyUsd)}): {d.flow.sellUsd > d.flow.buyUsd ? <b className={styles.loss}>more selling than buying</b> : "buyers outweigh sellers"}.</li>
-            <li>Biggest single sell: <b>{usd(d.flow.biggestSellUsd)}</b>.{plan && plan.chartUsd > d.flow.biggestSellUsd && d.flow.biggestSellUsd > 0 ? <> Your bag ({usd(plan.chartUsd)}) is <b className={styles.loss}>{Math.round(plan.chartUsd / d.flow.biggestSellUsd)}x bigger</b> than any recent sell here.</> : ""}</li>
+            {d.flow.sells + d.flow.buys < 10
+              ? <li>Only <b>{d.flow.sells + d.flow.buys}</b> trades over $100 lately ({d.flow.sells} sells, {d.flow.buys} buys): too few to tell if buyers or sellers lead.</li>
+              : <li><b>{d.flow.sells}</b> sells over $100 ({usd(d.flow.sellUsd)}) vs <b>{d.flow.buys}</b> buys ({usd(d.flow.buyUsd)}): {d.flow.sellUsd > d.flow.buyUsd ? <b className={styles.loss}>more selling than buying</b> : "buyers outweigh sellers"}.</li>}
+            {d.flow.sells > 0 && <li>Biggest single sell: <b>{usd(d.flow.biggestSellUsd)}</b>.{plan && plan.chartUsd > d.flow.biggestSellUsd && d.flow.biggestSellUsd > 0 ? <> Your bag ({usd(plan.chartUsd)}) is <b className={styles.loss}>{Math.round(plan.chartUsd / d.flow.biggestSellUsd)}x bigger</b> than any recent sell here.</> : ""}</li>}
           </ul>
         </>
       )}
@@ -106,40 +108,50 @@ export default function TokenPage({ params, searchParams }: { params: Promise<{ 
         </tbody>
       </table>
 
-      <footer className={styles.foot}>Data by <a href="https://www.coingecko.com/en/api">CoinGecko API</a> · Sell quotes by Jupiter · Read-only.</footer>
+      <footer className={styles.foot}>Data by <a href="https://www.coingecko.com/en/api">CoinGecko API</a> · Sell quotes by Jupiter · Checking is read-only. The sell button opens a Blink that only your own wallet can sign.</footer>
     </main>
   );
 }
 
-function ExitPlan({ plan, symbol, mint }: { plan: Plan | null; symbol: string; mint: string }) {
+function ExitPlan({ plan, symbol, mint, raw }: { plan: Plan | null; symbol: string; mint: string; raw: string }) {
   if (!plan) return <><h2 className={styles.h2}>Your exit plan</h2><p className={styles.note}>Quoting your bag in slices...</p></>;
   if (plan.oneShotUsd == null) return <><h2 className={styles.h2}>Your exit plan</h2><p className={styles.verdict}>No route can buy your {symbol} right now, in one piece or in slices.</p></>;
-  const best = plan.options.reduce<Plan["options"][number] | null>((b, o) => (o.gainUsd > (b?.gainUsd ?? 0) ? o : b), null);
-  // Only new buyers lift the price back after a slice. Roughly half of 24h volume is buying.
-  const buyPerMin = plan.volume24h / 2 / 1440;
-  const minutes = best && buyPerMin > 0 ? Math.ceil(best.sliceUsd / buyPerMin) : null;
+  const { perHour, from } = plan.pace;
+  // Only plans buyers can absorb within a week count; the rest are promises nobody can collect.
+  const best = bestPlan(plan.options, perHour);
+  const slow = best ? null : bestPlan(plan.options, perHour, Infinity);
+  const paceText = from === "trades"
+    ? <>CoinGecko trades show about {usd(perHour * 24)} a day of buys over $100 in the main pool</>
+    : <>At {usd(plan.volume24h)} 24h volume (CoinGecko), buyers bring roughly {usd(perHour * 24)} a day</>;
+  const sliceOut = best ? best.totalUsd / best.n : 0;
+  const sliceCostPct = best ? ((best.sliceUsd - sliceOut) / best.sliceUsd) * 100 : 0;
   return (
     <>
       <h2 className={styles.h2}>Your exit plan</h2>
       <p className={styles.verdict}>
-        {best && best.gainUsd >= 1
-          ? <>Sell in <b>{best.n} slices</b> instead of one go and get up to <b className={styles.real}>{usd(best.gainUsd)} more</b> ({usd(best.totalUsd)} vs {usd(plan.oneShotUsd)}).</>
-          : <>Slicing barely helps here: one sell gets {usd(plan.oneShotUsd)}. Liquidity is deep enough for your size.</>}
+        {best
+          ? <>Sell in <b>{best.n} slices over ~{duration(best.hours)}</b> and get up to <b className={styles.real}>{usd(best.gainUsd)} more</b> ({usd(best.totalUsd)} vs {usd(plan.oneShotUsd)} in one sell).</>
+          : slow
+            ? <>Too thin to fix by slicing: {slow.n} slices would need {Number.isFinite(slow.hours) ? <><b className={styles.loss}>~{duration(slow.hours)}</b> of buying</> : <>buyers, and <b className={styles.loss}>none</b> bought over $100 lately</>}. One sell now gets {usd(plan.oneShotUsd)} ({costText(plan.chartUsd, plan.oneShotUsd)}).</>
+            : <>Slicing barely helps here: one sell gets {usd(plan.oneShotUsd)}. Liquidity is deep enough for your size.</>}
       </p>
-      {best && best.gainUsd >= 1 && minutes != null && (
+      {(best || slow) && perHour > 0 && (
         <p className={styles.note}>
-          This is the best case: it assumes the price fully recovers between slices. Only new buyers make that happen. At {usd(plan.volume24h)} 24h volume (CoinGecko), buyers bring in roughly {usd(plan.volume24h / 2)} a day, so one {usd(best.sliceUsd)} slice needs at least {minutes >= 120 ? `${Math.round(minutes / 60)} hours` : `${minutes} min`} of buying to be absorbed. If sellers outnumber buyers, expect less.
+          Best case: it assumes the price fully recovers between slices, and only new buyers make that happen. {paceText}, so each slice&apos;s USDC takes
+          about {duration((best ?? slow)!.hours / ((best ?? slow)!.n - 1))} of buying to flow back in. We only suggest plans that finish within {duration(MAX_PLAN_HOURS)}. If sellers outnumber buyers, expect less.
         </p>
       )}
-      {best && best.gainUsd >= 1 && (
-        <p>
-          <a className={styles.share} target="_blank" rel="noreferrer"
-            href={`https://dial.to/?action=${encodeURIComponent(`solana-action:${location.origin}/api/actions/sell?mint=${mint}`)}`}>
-            Sell the first slice (Solana Blink)
-          </a>
-          <span className={styles.note}> Opens a Blink: your wallet signs a Jupiter swap of one slice into USDC. Bag Check never holds your keys.</span>
-        </p>
-      )}
+      {best && (sliceCostPct <= 20
+        ? (
+          <p>
+            <a className={styles.share} target="_blank" rel="noreferrer"
+              href={`https://dial.to/?action=${encodeURIComponent(`solana-action:${location.origin}/api/actions/sell?mint=${mint}&raw=${raw}`)}`}>
+              Sell 1/{best.n} now: ~{usd(sliceOut)} ({pct(sliceCostPct)})
+            </a>
+            <span className={styles.note}> Opens a Blink: your wallet signs a Jupiter swap of one slice into USDC. This slice costs {costText(best.sliceUsd, sliceOut)}. Bag Check never holds your keys.</span>
+          </p>
+        )
+        : <p className={styles.note}>Even one slice costs {costText(best.sliceUsd, sliceOut)}, so there is no sell button here. Smaller sells or waiting for more buyers lose less.</p>)}
       <table className={styles.table}>
         <thead><tr><th>Slices</th><th>Each slice</th><th>Total you get</th><th>vs one sell</th></tr></thead>
         <tbody>

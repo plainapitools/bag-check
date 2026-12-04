@@ -1,6 +1,8 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- untyped third-party JSON */
 // Server-only data access: Solana RPC, CoinGecko on-chain API, Jupiter quotes.
 // Keys come from env and never reach the browser.
+import { createHmac, timingSafeEqual } from "node:crypto";
+import type { Flow, SliceOption } from "./money";
 
 export const USDC = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
 export const SOL = "So11111111111111111111111111111111111111112";
@@ -176,8 +178,6 @@ export function capacity(rungs: Rung[], maxPct: number): number | null {
   return prev ? prev.sizeUsd : null; // never crossed: at least the biggest size tested
 }
 
-export type SliceOption = { n: number; sliceUsd: number; totalUsd: number; gainUsd: number };
-
 /** Selling `raw` in n equal slices (price recovering between them) vs. one market sell. */
 export async function slicePlan(mint: string, raw: string, chartUsd: number): Promise<{ oneShotUsd: number | null; options: SliceOption[] }> {
   const one = await exitQuote(mint, raw);
@@ -192,15 +192,17 @@ export async function slicePlan(mint: string, raw: string, chartUsd: number): Pr
   return { oneShotUsd, options };
 }
 
-export type Flow = { sells: number; buys: number; sellUsd: number; buyUsd: number; biggestSellUsd: number };
-
-/** Latest trades over $100 (up to 24h, capped by the API) in a pool (CoinGecko on-chain): real sell sizes and buy/sell pressure. */
+/** Latest trades over $100 (last 24h, at most 300 per the API) in a pool (CoinGecko on-chain): real sell sizes, buy/sell pressure, and the hours they span. */
 export async function flow(pool: string, mint: string): Promise<Flow> {
   const { base, headers } = cgBase();
   return cached(`f:${pool}`, 120_000, async () => {
     const d = await getJson(`${base}/networks/solana/pools/${pool}/trades?trade_volume_in_usd_greater_than=100`, { headers });
-    const f: Flow = { sells: 0, buys: 0, sellUsd: 0, buyUsd: 0, biggestSellUsd: 0 };
-    for (const t of d.data ?? []) {
+    const trades = d.data ?? [];
+    // Under the 300 cap the list is the whole last 24h; at the cap it covers only back to its oldest trade.
+    const oldest = Math.min(...trades.map((t: any) => Date.parse(t.attributes.block_timestamp)).filter(Number.isFinite));
+    const hours = trades.length >= 300 && Number.isFinite(oldest) ? Math.max(1, (Date.now() - oldest) / 3.6e6) : 24;
+    const f: Flow = { sells: 0, buys: 0, sellUsd: 0, buyUsd: 0, biggestSellUsd: 0, hours };
+    for (const t of trades) {
       const a = t.attributes;
       if (a.is_anomalous) continue;
       const usd = Number(a.volume_in_usd);
@@ -211,8 +213,12 @@ export async function flow(pool: string, mint: string): Promise<Flow> {
   });
 }
 
-/** Raw balance of one token in a wallet (all token accounts summed). */
+/**
+ * Raw balance of one token in a wallet (all token accounts summed).
+ * For SOL: native lamports, which Jupiter wraps on the fly (callers keep a fee reserve).
+ */
 export async function tokenBalance(owner: string, mint: string): Promise<{ raw: bigint; decimals: number }> {
+  if (mint === SOL) return { raw: BigInt((await rpc("getBalance", [owner])).value), decimals: 9 };
   const res = await rpc("getTokenAccountsByOwner", [owner, { mint }, { encoding: "jsonParsed" }]);
   let raw = BigInt(0), decimals = 0;
   for (const acc of res.value) {
@@ -234,3 +240,32 @@ export async function sellTx(mint: string, raw: string, owner: string): Promise<
   if (!swap.swapTransaction) throw new Error("Could not build the sell transaction.");
   return { tx: swap.swapTransaction, usdOut: Number(quote.outAmount) / 1e6 };
 }
+
+/** A mint's decimals, read on-chain. */
+export async function mintDecimals(mint: string): Promise<number> {
+  return cached(`d:${mint}`, 3_600_000, async () => {
+    const d = (await rpc("getAccountInfo", [mint, { encoding: "jsonParsed" }]))?.value?.data?.parsed?.info?.decimals;
+    if (!Number.isInteger(d)) throw new Error(`no decimals for ${mint}`);
+    return d;
+  });
+}
+
+/** The wallet's priced holdings worth $1+, biggest first: `top` is what the wallet view shows. */
+export async function bagRows(wallet: string, maxRows = 15) {
+  const hs = await holdings(wallet);
+  const px = await prices(hs.map((h) => h.mint));
+  const priced = hs
+    .filter((h) => px[h.mint] != null)
+    .map((h) => ({ ...h, price: px[h.mint], chartUsd: h.amount * px[h.mint] }))
+    .filter((h) => h.chartUsd >= 1)
+    .sort((a, b) => b.chartUsd - a.chartUsd);
+  return { hs, priced, top: priced.slice(0, maxRows) };
+}
+
+// Server signatures, so share cards only show numbers this server computed.
+const SECRET = process.env.SHARE_SECRET || process.env.COINGECKO_PRO_KEY || process.env.COINGECKO_DEMO_KEY || process.env.JUPITER_API_KEY || "dev-only";
+export const sign = (s: string) => createHmac("sha256", SECRET).update(s).digest("base64url").slice(0, 22);
+export const signed = (s: string, sig: string | null | undefined) => {
+  const a = Buffer.from(sign(s)), b = Buffer.from(sig ?? "");
+  return a.length === b.length && timingSafeEqual(a, b);
+};

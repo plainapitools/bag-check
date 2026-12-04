@@ -1,6 +1,6 @@
 // Run: node src/lib/money.check.ts  (Node 24 strips types)
 import assert from "node:assert";
-import { pct, totals } from "./money.ts";
+import { bestPlan, buyPerHour, costText, duration, planHours, pct, solSellable, totals } from "./money.ts";
 
 const rows = [{ mint: "A", chartUsd: 1000 }, { mint: "B", chartUsd: 100 }, { mint: "C", chartUsd: 10 }];
 const q = (usdOut: number) => ({ usdOut, priceImpactPct: 0, hops: 1 });
@@ -32,4 +32,24 @@ assert.equal(pct(0.04), "0.0%");
 // Empty wallet.
 t = totals([], {});
 assert.deepEqual([t.chart, t.exitUsd, t.lossPct, t.allDone], [0, 0, 0, true]);
+// Exit plan: best gain only among plans that finish within a week of buying.
+const opts = [
+  { n: 4, sliceUsd: 250, totalUsd: 800, gainUsd: 100 },
+  { n: 16, sliceUsd: 62.5, totalUsd: 960, gainUsd: 260 },
+];
+assert.equal(planHours(opts[0], 10), (3 * 200) / 10); // 3 gaps x $200 slice proceeds
+assert.equal(bestPlan(opts, 10)?.n, 16); // 16 slices: 15 x $60 / $10 = 90h, fits
+assert.equal(bestPlan(opts, 5)?.n, 4); // 16 slices now 180h > 168h; 4 slices 120h fits
+assert.equal(bestPlan(opts, 1), null); // nothing fits: too thin
+assert.equal(bestPlan(opts, 0), null); // no buyers at all
+assert.equal(bestPlan(opts, 1, Infinity)?.n, 16); // uncapped: biggest gain
+assert.equal(duration(Infinity), "forever (no buyers)");
+assert.equal(duration(30), "30 hours");
+assert.equal(duration(24 * 330), "11 months");
+assert.deepEqual(buyPerHour({ sells: 0, buys: 2, sellUsd: 0, buyUsd: 480, biggestSellUsd: 0, hours: 24 }, 1e6), { perHour: 20, from: "trades" });
+assert.deepEqual(buyPerHour(null, 4800), { perHour: 100, from: "volume" });
+assert.equal(costText(56000, 23783), "-57.5%, $32,217 below chart");
+assert.equal(costText(100, 100.2), "+0.2%");
+assert.equal(solSellable(BigInt(5_000_000)), BigInt(0));
+assert.equal(solSellable(BigInt(2_000_000_000)), BigInt(1_990_000_000));
 console.log("money ok");

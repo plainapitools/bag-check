@@ -1,14 +1,11 @@
 "use client";
 import { useEffect, useState } from "react";
 import styles from "./page.module.css";
-import { pct, totals, type Quote } from "@/lib/money";
+import { pct, totals, usd, type Quote } from "@/lib/money";
 
 type Info = { name: string; symbol: string; image?: string; holdersCount?: number; top10Pct?: number; mintAuthority: boolean; freezeAuthority: boolean };
 type Row = { mint: string; raw: string; decimals: number; amount: number; price: number; chartUsd: number; info: Info | null; stable: boolean };
 type Bag = { wallet: string; rows: Row[]; hidden: { count: number; chartUsd: number }; unpriced: number };
-
-const usd = (n: number) =>
-  n >= 1000 ? `$${Math.round(n).toLocaleString("en-US")}` : `$${n.toFixed(n < 10 ? 2 : 0)}`;
 
 // Real mints of tickers that scam airdrops copy.
 const KNOWN: Record<string, string> = {
@@ -53,12 +50,19 @@ export default function Home() {
     if (w) { setWallet(w); check(undefined, w); }
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  function share() {
+  // The server re-checks balances and its own signed quotes, then signs the numbers for the share card.
+  async function share() {
     const demo = DEMOS.find((d) => d.wallet === bag?.wallet);
-    const total = exitUsd;
-    const link = `${location.origin}/s?${new URLSearchParams({ w: bag!.wallet, c: String(Math.round(chart)), r: String(Math.round(total)), n: demo?.label ?? "" })}`;
-    const text = `${demo ? `${demo.label}'s` : "My"} wallet says ${usd(chart)}. Selling it all right now gets ${usd(total)} (${pct(lossPct)}).`;
-    window.open(`https://x.com/intent/post?${new URLSearchParams({ text, url: link })}`, "_blank");
+    const win = window.open("", "_blank"); // open now, before the await, so popup blockers allow it
+    const r = await fetch("/api/share", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ wallet: bag!.wallet, name: demo?.label ?? "", quotes: rows.map((row) => ({ mint: row.mint, raw: row.raw, ...quotes[row.mint] })) }),
+    });
+    const d = await r.json().catch(() => ({ error: "Could not build the share link right now." }));
+    if (!r.ok) { win?.close(); setErr(d.error); return; }
+    const text = `${demo ? `${demo.label}'s` : "My"} wallet says ${usd(d.c)}. Selling it all right now gets ${usd(d.r)} (${pct(((d.c - d.r) / d.c) * 100)}).`;
+    const intent = `https://x.com/intent/post?${new URLSearchParams({ text, url: location.origin + d.url })}`;
+    if (win) win.location.href = intent; else location.href = intent;
   }
 
   async function check(e?: React.FormEvent, addr = wallet) {
@@ -88,7 +92,7 @@ export default function Home() {
     <main className={styles.main}>
       <header className={styles.head}>
         <h1>Bag Check</h1>
-        <p>Your wallet shows chart value. This shows what you would actually get if you sold everything for USDC right now.</p>
+        <p><b>Your wallet lies.</b> It shows chart value. Bag Check shows what you would actually get if you sold everything for USDC right now.</p>
       </header>
 
       <form onSubmit={check} className={styles.form}>
@@ -129,7 +133,7 @@ export default function Home() {
                     <td className={styles.tok}>
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       {r.info?.image && <img src={r.info.image} alt="" width={22} height={22} />}
-                      <a href={`/token/${r.mint}?raw=${r.raw}&d=${r.decimals}`}>{r.info?.symbol ?? r.mint.slice(0, 6)}</a>
+                      <a href={`/token/${r.mint}?raw=${r.raw}`}>{r.info?.symbol ?? r.mint.slice(0, 6)}</a>
                       <span className={styles.riskInline}>{risks(r.info, r.mint).join(" · ")}</span>
                     </td>
                     <td>{usd(r.chartUsd)}</td>
@@ -139,7 +143,7 @@ export default function Home() {
                     </td>
                     <td className={cost != null && cost > 5 ? styles.loss : ""}>
                       {cost == null ? "" : pct(cost)}
-                      {cost != null && cost > 3 && <> <a className={styles.plan} href={`/token/${r.mint}?raw=${r.raw}&d=${r.decimals}`}>Exit plan</a></>}
+                      {cost != null && cost > 3 && <> <a className={styles.plan} href={`/token/${r.mint}?raw=${r.raw}`}>Exit plan</a></>}
                     </td>
                     <td className={styles.risk}>{risks(r.info, r.mint).join(" · ")}</td>
                   </tr>
@@ -151,7 +155,7 @@ export default function Home() {
       )}
 
       <footer className={styles.foot}>
-        Data by <a href="https://www.coingecko.com/en/api">CoinGecko API</a> · Exit quotes by Jupiter · Balances from Solana RPC · Read-only, never asks you to sign anything.
+        Data by <a href="https://www.coingecko.com/en/api">CoinGecko API</a> · Exit quotes by Jupiter · Balances from Solana RPC · Checking needs no wallet connection. The only thing you can sign is an optional sell Blink, in your own wallet.
       </footer>
     </main>
   );

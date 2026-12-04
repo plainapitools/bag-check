@@ -16,6 +16,8 @@ export const metadata: Metadata = {
   metadataBase: new URL("https://bag-check-sooty.vercel.app"),
   title: "Bag Check",
   description: "What your Solana bag is really worth if you sell it now. Data by CoinGecko API.",
+  openGraph: { title: "Bag Check: your wallet lies.", description: "What your Solana bag is really worth if you sell it now.", images: ["/api/og"] },
+  twitter: { card: "summary_large_image", title: "Bag Check: your wallet lies.", images: ["/api/og"] },
 };
 
 export default function RootLayout({

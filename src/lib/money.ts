@@ -25,3 +25,48 @@ export function totals(rows: { mint: string; chartUsd: number }[], quotes: Recor
     allDone: quoted.length === rows.length,
   };
 }
+
+export const usd = (n: number) => (Math.abs(n) >= 1000 ? `$${Math.round(n).toLocaleString("en-US")}` : `$${n.toFixed(Math.abs(n) < 10 ? 2 : 0)}`);
+
+/** What a sell costs vs chart value, as "-58.0%, $32,500 below chart" (or a gain). */
+export function costText(chartUsd: number, outUsd: number) {
+  const lost = chartUsd - outUsd;
+  const p = chartUsd > 0 ? pct((lost / chartUsd) * 100) : "0.0%";
+  return lost >= 0.5 ? `${p}, ${usd(lost)} below chart` : lost <= -0.5 ? `${p}, ${usd(-lost)} above chart` : p;
+}
+
+export type SliceOption = { n: number; sliceUsd: number; totalUsd: number; gainUsd: number };
+export type Flow = { sells: number; buys: number; sellUsd: number; buyUsd: number; biggestSellUsd: number; hours: number };
+
+/** Longest exit plan we will suggest: one week of buying. */
+export const MAX_PLAN_HOURS = 24 * 7;
+
+/** Buy USD per hour: real trades over $100 in the main pool (CoinGecko) when we have them, else half of 24h volume. */
+export function buyPerHour(flow: Flow | null, volume24h: number): { perHour: number; from: "trades" | "volume" } {
+  if (flow && flow.hours > 0) return { perHour: flow.buyUsd / flow.hours, from: "trades" };
+  return { perHour: volume24h / 2 / 24, from: "volume" };
+}
+
+/**
+ * Hours of buying an n-slice plan needs: before each next slice, buyers must put back
+ * the USDC the last slice took out (one slice's proceeds), so (n - 1) gaps.
+ */
+export const planHours = (o: SliceOption, perHour: number) =>
+  perHour > 0 ? ((o.n - 1) * (o.totalUsd / o.n)) / perHour : Infinity;
+
+/** Best plan (most extra USD, at least $1) among those that finish within maxHours, with its hours. */
+export function bestPlan(options: SliceOption[], perHour: number, maxHours = MAX_PLAN_HOURS) {
+  let best: (SliceOption & { hours: number }) | null = null;
+  for (const o of options) {
+    const hours = planHours(o, perHour);
+    if (hours <= maxHours && o.gainUsd >= 1 && o.gainUsd > (best?.gainUsd ?? 0)) best = { ...o, hours };
+  }
+  return best;
+}
+
+export const duration = (h: number) =>
+  !Number.isFinite(h) ? "forever (no buyers)" : h < 1 ? `${Math.max(1, Math.round(h * 60))} min` : h < 48 ? `${Math.round(h)} hours` : h < 24 * 60 ? `${Math.round(h / 24)} days` : `${Math.round(h / 24 / 30)} months`;
+
+/** Native SOL a sell may use: keep 0.01 SOL for fees and the temporary wrapped-SOL account. */
+export const SOL_FEE_RESERVE = BigInt(10_000_000);
+export const solSellable = (lamports: bigint) => (lamports > SOL_FEE_RESERVE ? lamports - SOL_FEE_RESERVE : BigInt(0));

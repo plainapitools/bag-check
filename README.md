@@ -23,11 +23,13 @@ Built for the Superteam x CoinGecko **Long Tail** hackathon (Trading & Financial
 - **Risk flags**: active mint or freeze authority, top-10 holder concentration, and fake tickers
   (scam airdrops that copy USDC/USDT/SOL/JUP/BONK names).
 - Tokens with no sell route count as **$0**, not chart value.
-- **Share on X**: a share link whose preview card shows "wallet says $X, selling gets $Y".
+- **Share on X**: a share link whose preview card shows "wallet says $X, selling gets $Y". The server recomputes both numbers from live balances and its own signed quotes and signs them; edited links get the plain card.
 
 **Exit check (token view).** Click any token to see:
-- **Your exit plan** (when opened from a wallet): your balance quoted as 1, 2, 4, 8 and 16 slices, the
-  extra dollars slicing gets you, and how far apart to space slices, from the token's 24h volume.
+- **Your exit plan** (when opened from a wallet): your balance quoted as 1, 2, 4, 8 and 16 slices. It
+  paces slices by real buying in the main pool (CoinGecko trades), only suggests plans that finish within
+  a week, and puts the time next to the extra dollars ("8 slices over ~3 days: +$4,506"). Too thin for
+  that? It says so. A sell button for the first slice shows its live cost and is hidden above 20%.
 - **What real traders just did**: recent sells and buys over $100 in the main pool, buy/sell pressure,
   and how your bag compares to the biggest recent sell.
 - **Max sell size** at 1%, 5% and 10% exit cost.
@@ -35,15 +37,16 @@ Built for the Superteam x CoinGecko **Long Tail** hackathon (Trading & Financial
 - **Holder concentration** and authorities: who could exit before you.
 - **Where the liquidity sits**: its top pools by liquidity and 24h volume.
 
-Read-only. It never asks you to connect or sign anything.
+Checking a wallet is read-only: no wallet connection. The only thing you can ever sign is the optional
+sell Blink, in your own wallet, which shows the USDC you get and the cost vs chart value first.
 
 ## How CoinGecko is used
 
 All market data comes from the CoinGecko on-chain API (shown as "Data by CoinGecko API" on every page):
 - `GET /onchain/simple/networks/solana/token_price/{addresses}`: USD prices for every token in the wallet (chart value).
 - `GET /onchain/networks/solana/tokens/{address}/info`: name, symbol, image, holder count and top-10 holder share, mint and freeze authority, GT score.
-- `GET /onchain/networks/solana/tokens/{address}/pools`: the token's pools, DEX, liquidity and 24h volume. The volume sets how far apart exit-plan slices should be.
-- `GET /onchain/networks/solana/pools/{pool}/trades`: recent real trades over $100 in the main pool: sell vs buy pressure and the biggest recent sell, compared with your bag.
+- `GET /onchain/networks/solana/tokens/{address}/pools`: the token's pools, DEX, liquidity and 24h volume. Fallback pace for the exit plan when trades are missing.
+- `GET /onchain/networks/solana/pools/{pool}/trades`: recent real trades over $100 in the main pool: sell vs buy pressure, the biggest recent sell compared with your bag, and buys per hour, which sets the exit plan's pace and time.
 
 ## How Solana is used
 
@@ -51,7 +54,7 @@ All market data comes from the CoinGecko on-chain API (shown as "Data by CoinGec
 - **Solana RPC** `getAccountInfo` reads a mint's decimals.
 - **Jupiter** (Solana's swap router) `GET https://api.jup.ag/swap/v1/quote` prices a real sell of each balance across every Solana DEX. Exit values come from Jupiter's router and not from pool math, because many Solana pools use concentrated liquidity, where simple x*y=k math is wrong.
 
-- **Solana Action / Blink** `GET|POST /api/actions/sell?mint=...` (+ `/actions.json`): "Sell 1/16, 1/8 or 1/4 of your bag". On POST it reads the signer's balance over RPC, gets a Jupiter quote and swap transaction for that slice, and returns it unsigned for the user's wallet to sign. Works in any Blink client, e.g. `https://dial.to/?action=solana-action:https://bag-check-sooty.vercel.app/api/actions/sell?mint=<MINT>`.
+- **Solana Action / Blink** `GET|POST /api/actions/sell?mint=...` (+ `/actions.json`): "Sell 1/16, 1/8, 1/4 or 1/2 of your bag"; with `&raw=` (the checked bag) each button shows its live USDC and cost vs chart value. On POST it reads the signer's balance over RPC, gets a Jupiter quote and swap transaction for that slice (native SOL, keeping 0.01 SOL for fees), and returns it unsigned for the user's wallet to sign, with the cost in the message. Works in any Blink client, e.g. `https://dial.to/?action=solana-action:https://bag-check-sooty.vercel.app/api/actions/sell?mint=<MINT>`.
 
 ## Run it
 
@@ -62,7 +65,7 @@ npm run dev                  # http://localhost:3000
 ```
 
 Checks for the money math (wallet totals, no-route tokens counted as $0, gain/loss signs, exit-capacity
-interpolation). Node 22.6+:
+interpolation, exit-plan time cap). Node 22.18+:
 
 ```bash
 npm run check
