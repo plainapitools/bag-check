@@ -1,6 +1,6 @@
 // Run: node src/lib/money.check.ts  (Node 24 strips types)
 import assert from "node:assert";
-import { bestPlan, buyPerHour, costText, duration, planHours, pct, solSellable, totals } from "./money.ts";
+import { bestPlan, buyPerHour, costText, duration, planHours, pct, solSellable, solSlice, totals } from "./money.ts";
 
 const rows = [{ mint: "A", chartUsd: 1000 }, { mint: "B", chartUsd: 100 }, { mint: "C", chartUsd: 10 }];
 const q = (usdOut: number) => ({ usdOut, priceImpactPct: 0, hops: 1 });
@@ -52,4 +52,10 @@ assert.equal(costText(56000, 23783), "-57.5%, $32,217 below chart");
 assert.equal(costText(100, 100.2), "+0.2%");
 assert.equal(solSellable(BigInt(5_000_000)), BigInt(0));
 assert.equal(solSellable(BigInt(2_000_000_000)), BigInt(1_990_000_000));
+assert.equal(duration(24 * 365 * 10), "10 years");
+// SOL Blink: native 196.01 SOL + wrapped 134 SOL (the Stablecoin demo wallet, roughly).
+const sol = (x: number) => BigInt(Math.round(x * 1e9));
+assert.deepEqual(solSlice(sol(196.01), sol(134), 4), { slice: sol(82.5), fromNative: true }); // 1/4 of all 330 SOL
+assert.deepEqual(solSlice(sol(0.01), sol(8), 2), { slice: sol(4), fromNative: false }); // only wrapped SOL
+assert.equal(solSlice(sol(5.01), sol(5), 1), null); // neither side alone covers it
 console.log("money ok");

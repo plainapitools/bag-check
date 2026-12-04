@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { exitQuote, mintDecimals, prices, sellTx, SOL, tokenBalance, tokenInfo } from "@/lib/data";
-import { costText, solSellable, usd } from "@/lib/money";
+import { costText, solSlice, usd } from "@/lib/money";
 
 // Solana Action (Blink): "sell one slice of your bag into USDC". The user's wallet signs; we never hold keys.
 // Spec: https://solana.com/docs/advanced/actions
@@ -68,10 +68,12 @@ export async function POST(req: Request) {
   const { account } = await req.json().catch(() => ({ account: "" }));
   if (!isAddr(mint) || !SLICES.includes(n) || !isAddr(account ?? "")) return json({ message: "Bad request" }, 400);
   try {
-    const { raw, decimals } = await tokenBalance(account, mint);
-    const slice = (mint === SOL ? solSellable(raw) : raw) / BigInt(n);
+    const { raw, decimals, native } = await tokenBalance(account, mint);
+    const sol = mint === SOL ? solSlice(native, raw, n) : null;
+    if (mint === SOL && !sol) return json({ message: "Your SOL is split between plain and wrapped SOL. Pick a smaller slice." }, 400);
+    const slice = sol ? sol.slice : raw / BigInt(n);
     if (slice === BigInt(0)) return json({ message: "Your wallet holds none of this token." }, 400);
-    const [{ tx, usdOut }, px] = await Promise.all([sellTx(mint, slice.toString(), account), prices([mint]).catch(() => ({} as Record<string, number>))]);
+    const [{ tx, usdOut }, px] = await Promise.all([sellTx(mint, slice.toString(), account, sol?.fromNative ?? true), prices([mint]).catch(() => ({} as Record<string, number>))]);
     const chartUsd = px[mint] ? (Number(slice) / 10 ** decimals) * px[mint] : null;
     const cost = chartUsd ? ` (${costText(chartUsd, usdOut)})` : "";
     return json({ type: "transaction", transaction: tx, message: `Selling 1/${n} of your bag for about ${usd(usdOut)} USDC${cost}.` });

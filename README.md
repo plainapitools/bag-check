@@ -54,7 +54,7 @@ All market data comes from the CoinGecko on-chain API (shown as "Data by CoinGec
 - **Solana RPC** `getAccountInfo` reads a mint's decimals.
 - **Jupiter** (Solana's swap router) `GET https://api.jup.ag/swap/v1/quote` prices a real sell of each balance across every Solana DEX. Exit values come from Jupiter's router and not from pool math, because many Solana pools use concentrated liquidity, where simple x*y=k math is wrong.
 
-- **Solana Action / Blink** `GET|POST /api/actions/sell?mint=...` (+ `/actions.json`): "Sell 1/16, 1/8, 1/4 or 1/2 of your bag"; with `&raw=` (the checked bag) each button shows its live USDC and cost vs chart value. On POST it reads the signer's balance over RPC, gets a Jupiter quote and swap transaction for that slice (native SOL, keeping 0.01 SOL for fees), and returns it unsigned for the user's wallet to sign, with the cost in the message. Works in any Blink client, e.g. `https://dial.to/?action=solana-action:https://bag-check-sooty.vercel.app/api/actions/sell?mint=<MINT>`.
+- **Solana Action / Blink** `GET|POST /api/actions/sell?mint=...` (+ `/actions.json`): "Sell 1/16, 1/8, 1/4 or 1/2 of your bag"; with `&raw=` (the checked bag) each button shows its live USDC and cost vs chart value. On POST it reads the signer's balance over RPC, gets a Jupiter quote and swap transaction for that slice (SOL counts plain plus wrapped SOL, keeping 0.01 SOL for fees), and returns it unsigned for the user's wallet to sign, with the cost in the message. Works in any Blink client, e.g. `https://dial.to/?action=solana-action:https://bag-check-sooty.vercel.app/api/actions/sell?mint=<MINT>`.
 
 ## Run it
 

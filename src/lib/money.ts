@@ -65,8 +65,20 @@ export function bestPlan(options: SliceOption[], perHour: number, maxHours = MAX
 }
 
 export const duration = (h: number) =>
-  !Number.isFinite(h) ? "forever (no buyers)" : h < 1 ? `${Math.max(1, Math.round(h * 60))} min` : h < 48 ? `${Math.round(h)} hours` : h < 24 * 60 ? `${Math.round(h / 24)} days` : `${Math.round(h / 24 / 30)} months`;
+  !Number.isFinite(h) ? "forever (no buyers)" : h < 1 ? `${Math.max(1, Math.round(h * 60))} min` : h < 48 ? `${Math.round(h)} hours` : h < 24 * 60 ? `${Math.round(h / 24)} days` : h < 24 * 730 ? `${Math.round(h / 24 / 30)} months` : `${Math.round(h / 24 / 365)} years`;
 
 /** Native SOL a sell may use: keep 0.01 SOL for fees and the temporary wrapped-SOL account. */
 export const SOL_FEE_RESERVE = BigInt(10_000_000);
 export const solSellable = (lamports: bigint) => (lamports > SOL_FEE_RESERVE ? lamports - SOL_FEE_RESERVE : BigInt(0));
+
+/**
+ * 1/n of all the wallet's SOL (native minus reserve, plus wrapped). One swap pays from one side:
+ * native (Jupiter wraps it on the fly) if it covers the slice, else wrapped SOL; null if neither does.
+ */
+export function solSlice(native: bigint, wrapped: bigint, n: number): { slice: bigint; fromNative: boolean } | null {
+  const free = solSellable(native);
+  const slice = (free + wrapped) / BigInt(n);
+  if (slice <= free) return { slice, fromNative: true };
+  if (slice <= wrapped) return { slice, fromNative: false };
+  return null;
+}
