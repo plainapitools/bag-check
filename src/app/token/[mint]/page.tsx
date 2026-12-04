@@ -148,10 +148,10 @@ function ExitPlan({ plan, symbol, mint, raw }: { plan: Plan | null; symbol: stri
               href={`https://dial.to/?action=${encodeURIComponent(`solana-action:${location.origin}/api/actions/sell?mint=${mint}&raw=${raw}`)}`}>
               Sell 1/{best.n} now: ~{usd(sliceOut)} ({pct(sliceCostPct)})
             </a>
-            <span className={styles.note}> Opens a Blink: your wallet signs a Jupiter swap of one slice into USDC. This slice costs {costText(best.sliceUsd, sliceOut)}. Bag Check never holds your keys.</span>
+            <span className={styles.note}> Opens a Blink: your wallet signs a Jupiter swap of one slice into USDC. Expected cost of this slice: {costText(best.sliceUsd, sliceOut)}. Bag Check never holds your keys.</span>
           </p>
         )
-        : <p className={styles.note}>Even one slice costs {costText(best.sliceUsd, sliceOut)}, so there is no sell button here. Smaller sells or waiting for more buyers lose less.</p>)}
+        : <p className={styles.note}>Even one slice comes out at {costText(best.sliceUsd, sliceOut)}, so there is no sell button here. Smaller sells or waiting for more buyers lose less.</p>)}
       <table className={styles.table}>
         <thead><tr><th>Slices</th><th>Each slice</th><th>Total you get</th><th>vs one sell</th><th>Buying time</th></tr></thead>
         <tbody>
