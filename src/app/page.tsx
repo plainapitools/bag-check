@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import styles from "./page.module.css";
 
 type Info = { name: string; symbol: string; image?: string; top10Pct?: number; mintAuthority: boolean; freezeAuthority: boolean };
-type Row = { mint: string; raw: string; amount: number; price: number; chartUsd: number; info: Info | null; stable: boolean };
+type Row = { mint: string; raw: string; decimals: number; amount: number; price: number; chartUsd: number; info: Info | null; stable: boolean };
 type Quote = { usdOut: number; priceImpactPct: number; hops: number } | { error: string };
 type Bag = { wallet: string; rows: Row[]; hidden: { count: number; chartUsd: number }; unpriced: number };
 
@@ -134,12 +134,15 @@ export default function Home() {
                     <td className={styles.tok}>
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       {r.info?.image && <img src={r.info.image} alt="" width={22} height={22} />}
-                      <a href={`/token/${r.mint}`}>{r.info?.symbol ?? r.mint.slice(0, 6)}</a>
+                      <a href={`/token/${r.mint}?raw=${r.raw}&d=${r.decimals}`}>{r.info?.symbol ?? r.mint.slice(0, 6)}</a>
                       <span className={styles.riskInline}>{risks(r.info, r.mint).join(" · ")}</span>
                     </td>
                     <td>{usd(r.chartUsd)}</td>
                     <td>{!q ? "..." : "error" in q ? <span className={styles.dead}>No route</span> : usd(q.usdOut)}</td>
-                    <td className={cost != null && cost > 5 ? styles.loss : ""}>{cost == null ? "" : pct(cost)}</td>
+                    <td className={cost != null && cost > 5 ? styles.loss : ""}>
+                      {cost == null ? "" : pct(cost)}
+                      {cost != null && cost > 3 && <> <a className={styles.plan} href={`/token/${r.mint}?raw=${r.raw}&d=${r.decimals}`}>Exit plan</a></>}
+                    </td>
                     <td className={styles.risk}>{risks(r.info, r.mint).join(" · ")}</td>
                   </tr>
                 );

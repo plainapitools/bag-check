@@ -175,3 +175,19 @@ export function capacity(rungs: Rung[], maxPct: number): number | null {
   }
   return prev ? prev.sizeUsd : null; // never crossed: at least the biggest size tested
 }
+
+export type SliceOption = { n: number; sliceUsd: number; totalUsd: number; gainUsd: number };
+
+/** Selling `raw` in n equal slices (price recovering between them) vs. one market sell. */
+export async function slicePlan(mint: string, raw: string, chartUsd: number): Promise<{ oneShotUsd: number | null; options: SliceOption[] }> {
+  const one = await exitQuote(mint, raw);
+  const oneShotUsd = "error" in one ? null : one.usdOut;
+  const options: SliceOption[] = [];
+  for (const n of [2, 4, 8, 16]) {
+    const q = await exitQuote(mint, (BigInt(raw) / BigInt(n)).toString());
+    if ("error" in q) continue;
+    const totalUsd = q.usdOut * n;
+    options.push({ n, sliceUsd: chartUsd / n, totalUsd, gainUsd: totalUsd - (oneShotUsd ?? 0) });
+  }
+  return { oneShotUsd, options };
+}

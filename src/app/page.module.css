@@ -40,3 +40,4 @@
 .demos button:hover { border-color: var(--accent); }
 .demos button:disabled { opacity: .5; cursor: default; }
 .share { background: var(--accent); color: #000; border: 0; border-radius: 8px; padding: 8px 16px; font-weight: 700; cursor: pointer; }
+.plan { color: var(--accent); font-size: 12px; margin-left: 6px; white-space: nowrap; }

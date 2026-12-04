@@ -5,6 +5,7 @@ import styles from "../../page.module.css";
 
 type Rung = { sizeUsd: number; outUsd: number | null; costPct: number | null };
 type Pool = { address: string; name: string; dex: string; liquidityUsd: number; volume24h: number };
+type Plan = { chartUsd: number; volume24h: number; oneShotUsd: number | null; options: { n: number; sliceUsd: number; totalUsd: number; gainUsd: number }[] };
 type Data = {
   mint: string; price: number; rungs: Rung[]; pools: Pool[];
   capacity: { p1: number | null; p5: number | null; p10: number | null };
@@ -14,10 +15,17 @@ type Data = {
 const usd = (n: number) => (n >= 1000 ? `$${Math.round(n).toLocaleString("en-US")}` : `$${n.toFixed(n < 10 ? 2 : 0)}`);
 const cap = (n: number | null, rungs: Rung[]) => (n == null ? `Under ${usd(rungs[0]?.sizeUsd ?? 25)}` : usd(n));
 
-export default function TokenPage({ params }: { params: Promise<{ mint: string }> }) {
+export default function TokenPage({ params, searchParams }: { params: Promise<{ mint: string }>; searchParams: Promise<{ raw?: string; d?: string }> }) {
   const { mint } = use(params);
+  const { raw, d: dec } = use(searchParams);
   const [d, setD] = useState<Data | null>(null);
+  const [plan, setPlan] = useState<Plan | null>(null);
   const [err, setErr] = useState("");
+
+  useEffect(() => {
+    if (!raw || !dec) return;
+    fetch(`/api/plan?mint=${mint}&raw=${raw}&decimals=${dec}`).then((r) => (r.ok ? r.json() : null)).then(setPlan).catch(() => {});
+  }, [mint, raw, dec]);
 
   useEffect(() => {
     fetch(`/api/token?mint=${mint}`)
@@ -50,6 +58,8 @@ export default function TokenPage({ params }: { params: Promise<{ mint: string }
         <div><span>Max sell at ≤5% cost</span><b className={styles.real}>{cap(d.capacity.p5, d.rungs)}</b></div>
         <div><span>Max sell at ≤10% cost</span><b>{cap(d.capacity.p10, d.rungs)}</b></div>
       </section>
+
+      {raw && <ExitPlan plan={plan} symbol={d.info.symbol} />}
 
       <h2 className={styles.h2}>What each sell returns</h2>
       <p className={styles.note}>Exit cost = chart value minus what Jupiter&apos;s best route pays in USDC, so it includes DEX fees and price impact.</p>
@@ -87,5 +97,37 @@ export default function TokenPage({ params }: { params: Promise<{ mint: string }
 
       <footer className={styles.foot}>Data by <a href="https://www.coingecko.com/en/api">CoinGecko API</a> · Sell quotes by Jupiter · Read-only.</footer>
     </main>
+  );
+}
+
+function ExitPlan({ plan, symbol }: { plan: Plan | null; symbol: string }) {
+  if (!plan) return <><h2 className={styles.h2}>Your exit plan</h2><p className={styles.note}>Quoting your bag in slices...</p></>;
+  if (plan.oneShotUsd == null) return <><h2 className={styles.h2}>Your exit plan</h2><p className={styles.verdict}>No route can buy your {symbol} right now, in one piece or in slices.</p></>;
+  const best = plan.options.reduce<Plan["options"][number] | null>((b, o) => (o.gainUsd > (b?.gainUsd ?? 0) ? o : b), null);
+  const perMin = plan.volume24h / 1440;
+  const minutes = best && perMin > 0 ? Math.ceil(best.sliceUsd / perMin) : null;
+  return (
+    <>
+      <h2 className={styles.h2}>Your exit plan</h2>
+      <p className={styles.verdict}>
+        {best && best.gainUsd >= 1
+          ? <>Sell in <b>{best.n} slices</b> instead of one go and get about <b className={styles.real}>{usd(best.gainUsd)} more</b> ({usd(best.totalUsd)} vs {usd(plan.oneShotUsd)}).</>
+          : <>Slicing barely helps here: one sell gets {usd(plan.oneShotUsd)}. Liquidity is deep enough for your size.</>}
+      </p>
+      {best && best.gainUsd >= 1 && minutes != null && (
+        <p className={styles.note}>
+          Wait between slices so arbitrage can refill the pools. At {usd(plan.volume24h)} 24h volume (CoinGecko), one {usd(best.sliceUsd)} slice equals about {minutes} min of normal trading, so space slices at least that far apart. Assumes price holds; it is a plan, not a promise.
+        </p>
+      )}
+      <table className={styles.table}>
+        <thead><tr><th>Slices</th><th>Each slice</th><th>Total you get</th><th>vs one sell</th></tr></thead>
+        <tbody>
+          <tr><td>1</td><td>{usd(plan.chartUsd)}</td><td>{usd(plan.oneShotUsd)}</td><td></td></tr>
+          {plan.options.map((o) => (
+            <tr key={o.n}><td>{o.n}</td><td>{usd(o.sliceUsd)}</td><td>{usd(o.totalUsd)}</td><td className={o.gainUsd > 0 ? styles.real : ""}>{o.gainUsd >= 0 ? "+" : "-"}{usd(Math.abs(o.gainUsd))}</td></tr>
+          ))}
+        </tbody>
+      </table>
+    </>
   );
 }
