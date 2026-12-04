@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import styles from "./page.module.css";
 
 type Info = { name: string; symbol: string; image?: string; top10Pct?: number; mintAuthority: boolean; freezeAuthority: boolean };
@@ -45,6 +45,20 @@ export default function Home() {
   const [quotes, setQuotes] = useState<Record<string, Quote>>({});
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
+
+  // Share links land on /?w=ADDR: run the check right away.
+  useEffect(() => {
+    const w = new URLSearchParams(location.search).get("w");
+    if (w) { setWallet(w); check(undefined, w); }
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  function share() {
+    const demo = DEMOS.find((d) => d.wallet === bag?.wallet);
+    const total = real + (chart - chartQuoted);
+    const link = `${location.origin}/s?${new URLSearchParams({ w: bag!.wallet, c: String(Math.round(chart)), r: String(Math.round(total)), n: demo?.label ?? "" })}`;
+    const text = `${demo ? `${demo.label}'s` : "My"} wallet says ${usd(chart)}. Selling it all right now gets ${usd(total)} (${pct(lossPct)}).`;
+    window.open(`https://x.com/intent/post?${new URLSearchParams({ text, url: link })}`, "_blank");
+  }
 
   async function check(e?: React.FormEvent, addr = wallet) {
     e?.preventDefault();
@@ -102,6 +116,7 @@ export default function Home() {
             <div><span>You can actually get</span><b className={styles.real}>{quoted.length ? usd(real + (chart - chartQuoted)) : "..."}</b></div>
             <div><span>Lost to exit</span><b className={styles.loss}>{quoted.length ? pct(lossPct) : "..."}</b></div>
           </section>
+          {allDone && <p><button type="button" className={styles.share} onClick={share}>Share on X</button></p>}
           <p className={styles.note}>
             {!allDone ? `Quoting ${quoted.length + 1} of ${rows.length}... ` : ""}
             Exit value = live Jupiter sell quote for your full balance into USDC.

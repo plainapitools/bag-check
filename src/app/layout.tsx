@@ -13,6 +13,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://bag-check-sooty.vercel.app"),
   title: "Bag Check",
   description: "What your Solana bag is really worth if you sell it now. Data by CoinGecko API.",
 };
