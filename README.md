@@ -1,36 +1,60 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Bag Check
 
-## Getting Started
+**Your wallet shows chart value. Bag Check shows what you would actually get if you sold now.**
 
-First, run the development server:
+On long-tail Solana tokens, the price on the chart is not what you can sell for. Liquidity is thin, so a
+$5K position can come back as $3.5K the moment you try to exit. Bag Check answers the question a trader
+actually has before and after buying: *how much of this can I get out, right now?*
+
+Built for the Superteam x CoinGecko **Long Tail** hackathon (Trading & Financial Markets track).
+
+## What it does
+
+**Bag Check (wallet view).** Paste any Solana wallet address. For its 15 largest holdings it shows:
+- **Chart value**: balance x CoinGecko on-chain price.
+- **Exit value**: a live Jupiter quote for selling the *whole* balance into USDC.
+- **Exit cost**: the gap between the two, per token and for the whole wallet.
+- **Risk flags**: active mint or freeze authority, top-10 holder concentration, and fake tickers
+  (scam airdrops that copy USDC/USDT/SOL/JUP/BONK names).
+
+**Exit check (token view).** Click any token to see:
+- **Max sell size** at 1%, 5% and 10% exit cost.
+- A **sell ladder**: what $25 / $100 / $1K / $5K / $25K / $100K sells really return.
+- **Holder concentration** and authorities: who could exit before you.
+- **Where the liquidity sits**: its top pools by liquidity and 24h volume.
+
+Read-only. It never asks you to connect or sign anything.
+
+## How CoinGecko is used
+
+All market data comes from the CoinGecko on-chain API (shown as "Data by CoinGecko API" on every page):
+- `GET /onchain/simple/networks/solana/token_price/{addresses}`: USD prices for every token in the wallet (chart value).
+- `GET /onchain/networks/solana/tokens/{address}/info`: name, symbol, image, holder count and top-10 holder share, mint and freeze authority, GT score.
+- `GET /onchain/networks/solana/tokens/{address}/pools`: the token's pools, DEX, liquidity and 24h volume.
+
+## How Solana is used
+
+- **Solana RPC** `getTokenAccountsByOwner` (SPL Token and Token-2022) and `getBalance` read the wallet's real balances.
+- **Solana RPC** `getAccountInfo` reads a mint's decimals.
+- **Jupiter** (Solana's swap router) `GET https://api.jup.ag/swap/v1/quote` prices a real sell of each balance across every Solana DEX. Exit values come from Jupiter's router and not from pool math, because many Solana pools use concentrated liquidity, where simple x*y=k math is wrong.
+
+## Run it
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+cp .env.example .env.local   # add your CoinGecko key
+npm install
+npm run dev                  # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Logic check for the exit-capacity math (Node 22.6+):
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```bash
+node src/lib/capacity.check.ts
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Stack
 
-## Learn More
+Next.js (App Router) on Vercel. API routes proxy every call, so API keys never reach the browser. Quotes
+run one at a time, which keeps the app inside Jupiter's rate limit and lets the bag "shrink" live on screen.
 
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Data by [CoinGecko API](https://www.coingecko.com/en/api).
