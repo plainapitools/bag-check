@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { capacity, ladder, pools, prices, tokenInfo } from "@/lib/data";
+import { capacity, flow, ladder, pools, prices, tokenInfo } from "@/lib/data";
 
 export async function GET(req: Request) {
   const mint = new URL(req.url).searchParams.get("mint") ?? "";
@@ -10,9 +10,9 @@ export async function GET(req: Request) {
     if (!price) return NextResponse.json({ error: "No price for this token" }, { status: 404 });
     const decimals = Number(new URL(req.url).searchParams.get("decimals") ?? NaN);
     const dec = Number.isFinite(decimals) ? decimals : await mintDecimals(mint);
-    const rungs = await ladder(mint, dec, price);
+    const [rungs, fl] = await Promise.all([ladder(mint, dec, price), pl[0] ? flow(pl[0].address, mint).catch(() => null) : null]);
     return NextResponse.json({
-      mint, info, price, pools: pl, rungs,
+      mint, info, price, pools: pl, rungs, flow: fl,
       capacity: { p1: capacity(rungs, 1), p5: capacity(rungs, 5), p10: capacity(rungs, 10) },
     });
   } catch (e) {

@@ -191,3 +191,22 @@ export async function slicePlan(mint: string, raw: string, chartUsd: number): Pr
   }
   return { oneShotUsd, options };
 }
+
+export type Flow = { sells: number; buys: number; sellUsd: number; buyUsd: number; biggestSellUsd: number };
+
+/** Latest trades over $100 (up to 24h, capped by the API) in a pool (CoinGecko on-chain): real sell sizes and buy/sell pressure. */
+export async function flow(pool: string, mint: string): Promise<Flow> {
+  const { base, headers } = cgBase();
+  return cached(`f:${pool}`, 120_000, async () => {
+    const d = await getJson(`${base}/networks/solana/pools/${pool}/trades?trade_volume_in_usd_greater_than=100`, { headers });
+    const f: Flow = { sells: 0, buys: 0, sellUsd: 0, buyUsd: 0, biggestSellUsd: 0 };
+    for (const t of d.data ?? []) {
+      const a = t.attributes;
+      if (a.is_anomalous) continue;
+      const usd = Number(a.volume_in_usd);
+      if (a.from_token_address === mint) { f.sells++; f.sellUsd += usd; f.biggestSellUsd = Math.max(f.biggestSellUsd, usd); }
+      else { f.buys++; f.buyUsd += usd; }
+    }
+    return f;
+  });
+}

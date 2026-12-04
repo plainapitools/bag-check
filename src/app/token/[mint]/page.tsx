@@ -8,6 +8,7 @@ type Pool = { address: string; name: string; dex: string; liquidityUsd: number; 
 type Plan = { chartUsd: number; volume24h: number; oneShotUsd: number | null; options: { n: number; sliceUsd: number; totalUsd: number; gainUsd: number }[] };
 type Data = {
   mint: string; price: number; rungs: Rung[]; pools: Pool[];
+  flow: { sells: number; buys: number; sellUsd: number; buyUsd: number; biggestSellUsd: number } | null;
   capacity: { p1: number | null; p5: number | null; p10: number | null };
   info: { name: string; symbol: string; image?: string; holdersCount?: number; top10Pct?: number; mintAuthority: boolean; freezeAuthority: boolean };
 };
@@ -75,6 +76,16 @@ export default function TokenPage({ params, searchParams }: { params: Promise<{ 
           ))}
         </tbody>
       </table>
+
+      {d.flow && (
+        <>
+          <h2 className={styles.h2}>What real traders just did (latest trades over $100, main pool)</h2>
+          <ul className={styles.facts}>
+            <li><b>{d.flow.sells}</b> sells over $100 ({usd(d.flow.sellUsd)}) vs <b>{d.flow.buys}</b> buys ({usd(d.flow.buyUsd)}): {d.flow.sellUsd > d.flow.buyUsd ? <b className={styles.loss}>more selling than buying</b> : "buyers outweigh sellers"}.</li>
+            <li>Biggest single sell: <b>{usd(d.flow.biggestSellUsd)}</b>.{plan && plan.chartUsd > d.flow.biggestSellUsd && d.flow.biggestSellUsd > 0 ? <> Your bag ({usd(plan.chartUsd)}) is <b className={styles.loss}>{Math.round(plan.chartUsd / d.flow.biggestSellUsd)}x bigger</b> than any recent sell here.</> : ""}</li>
+          </ul>
+        </>
+      )}
 
       <h2 className={styles.h2}>Who could exit before you</h2>
       <ul className={styles.facts}>
