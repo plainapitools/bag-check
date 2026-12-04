@@ -210,3 +210,27 @@ export async function flow(pool: string, mint: string): Promise<Flow> {
     return f;
   });
 }
+
+/** Raw balance of one token in a wallet (all token accounts summed). */
+export async function tokenBalance(owner: string, mint: string): Promise<{ raw: bigint; decimals: number }> {
+  const res = await rpc("getTokenAccountsByOwner", [owner, { mint }, { encoding: "jsonParsed" }]);
+  let raw = BigInt(0), decimals = 0;
+  for (const acc of res.value) {
+    const t = acc.account.data.parsed.info.tokenAmount;
+    raw += BigInt(t.amount); decimals = t.decimals;
+  }
+  return { raw, decimals };
+}
+
+/** Unsigned Jupiter swap transaction (base64) selling `raw` of `mint` into USDC for `owner`. */
+export async function sellTx(mint: string, raw: string, owner: string): Promise<{ tx: string; usdOut: number }> {
+  const headers: Record<string, string> = { "content-type": "application/json", ...(process.env.JUPITER_API_KEY ? { "x-api-key": process.env.JUPITER_API_KEY } : {}) };
+  const quote = await getJson(`https://api.jup.ag/swap/v1/quote?inputMint=${mint}&outputMint=${USDC}&amount=${raw}&slippageBps=300&restrictIntermediateTokens=true`, { headers });
+  if (quote.error) throw new Error("No sell route for this token right now.");
+  const swap = await getJson("https://api.jup.ag/swap/v1/swap", {
+    method: "POST", headers,
+    body: JSON.stringify({ quoteResponse: quote, userPublicKey: owner, dynamicComputeUnitLimit: true, prioritizationFeeLamports: "auto" }),
+  });
+  if (!swap.swapTransaction) throw new Error("Could not build the sell transaction.");
+  return { tx: swap.swapTransaction, usdOut: Number(quote.outAmount) / 1e6 };
+}

@@ -60,7 +60,7 @@ export default function TokenPage({ params, searchParams }: { params: Promise<{ 
         <div><span>Max sell at ≤10% cost</span><b>{cap(d.capacity.p10, d.rungs)}</b></div>
       </section>
 
-      {raw && <ExitPlan plan={plan} symbol={d.info.symbol} />}
+      {raw && <ExitPlan plan={plan} symbol={d.info.symbol} mint={mint} />}
 
       <h2 className={styles.h2}>What each sell returns</h2>
       <p className={styles.note}>Exit cost = chart value minus what Jupiter&apos;s best route pays in USDC, so it includes DEX fees and price impact.</p>
@@ -111,7 +111,7 @@ export default function TokenPage({ params, searchParams }: { params: Promise<{ 
   );
 }
 
-function ExitPlan({ plan, symbol }: { plan: Plan | null; symbol: string }) {
+function ExitPlan({ plan, symbol, mint }: { plan: Plan | null; symbol: string; mint: string }) {
   if (!plan) return <><h2 className={styles.h2}>Your exit plan</h2><p className={styles.note}>Quoting your bag in slices...</p></>;
   if (plan.oneShotUsd == null) return <><h2 className={styles.h2}>Your exit plan</h2><p className={styles.verdict}>No route can buy your {symbol} right now, in one piece or in slices.</p></>;
   const best = plan.options.reduce<Plan["options"][number] | null>((b, o) => (o.gainUsd > (b?.gainUsd ?? 0) ? o : b), null);
@@ -129,6 +129,15 @@ function ExitPlan({ plan, symbol }: { plan: Plan | null; symbol: string }) {
       {best && best.gainUsd >= 1 && minutes != null && (
         <p className={styles.note}>
           This is the best case: it assumes the price fully recovers between slices. Only new buyers make that happen. At {usd(plan.volume24h)} 24h volume (CoinGecko), buyers bring in roughly {usd(plan.volume24h / 2)} a day, so one {usd(best.sliceUsd)} slice needs at least {minutes >= 120 ? `${Math.round(minutes / 60)} hours` : `${minutes} min`} of buying to be absorbed. If sellers outnumber buyers, expect less.
+        </p>
+      )}
+      {best && best.gainUsd >= 1 && (
+        <p>
+          <a className={styles.share} target="_blank" rel="noreferrer"
+            href={`https://dial.to/?action=${encodeURIComponent(`solana-action:${location.origin}/api/actions/sell?mint=${mint}`)}`}>
+            Sell the first slice (Solana Blink)
+          </a>
+          <span className={styles.note}> Opens a Blink: your wallet signs a Jupiter swap of one slice into USDC. Bag Check never holds your keys.</span>
         </p>
       )}
       <table className={styles.table}>
