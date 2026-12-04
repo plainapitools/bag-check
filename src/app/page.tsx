@@ -20,6 +20,14 @@ const KNOWN: Record<string, string> = {
   BONK: "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263",
 };
 
+// Public wallets for one-click demos.
+const DEMOS: { label: string; wallet: string }[] = [
+  { label: "toly.sol", wallet: "86xCnPeV69n6t3DnyGvkKobf9FdN2H9oiVDdaMpo2MMY" },
+  { label: "Memecoin whale", wallet: "4VRrnbtSs4yEKtsaqRXBu2evq9rhp3utXDsRgm16k5dd" },
+  { label: "Airdrop junk", wallet: "gasAx5Y917MYdmdnwiomwYDhmDKNGDJnN1MmEbxVdVw" },
+  { label: "Stablecoin wallet", wallet: "BkbtvEGSyCqChwzwA9KJFWdLd4RwW9Ps78WUgpQ1Qrun" },
+];
+
 function risks(info: Info | null, mint: string): string[] {
   if (!info) return [];
   const r: string[] = [];
@@ -38,11 +46,11 @@ export default function Home() {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
 
-  async function check(e?: React.FormEvent) {
+  async function check(e?: React.FormEvent, addr = wallet) {
     e?.preventDefault();
     setErr(""); setBag(null); setQuotes({}); setBusy(true);
     try {
-      const r = await fetch(`/api/bag?wallet=${encodeURIComponent(wallet.trim())}`);
+      const r = await fetch(`/api/bag?wallet=${encodeURIComponent(addr.trim())}`);
       const d = await r.json();
       if (!r.ok) throw new Error(d.error);
       setBag(d);
@@ -78,6 +86,12 @@ export default function Home() {
         <input value={wallet} onChange={(e) => setWallet(e.target.value)} placeholder="Paste a Solana wallet address" spellCheck={false} />
         <button disabled={busy || !wallet.trim()}>{busy ? "Checking..." : "Check bag"}</button>
       </form>
+      <p className={styles.demos}>
+        Try:{" "}
+        {DEMOS.map((d) => (
+          <button key={d.wallet} type="button" disabled={busy} onClick={() => { setWallet(d.wallet); check(undefined, d.wallet); }}>{d.label}</button>
+        ))}
+      </p>
       {err && <p className={styles.err}>{err}</p>}
 
       {bag && rows.length === 0 && <p className={styles.note}>No tokens worth $1 or more in this wallet.</p>}
