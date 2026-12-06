@@ -1,6 +1,6 @@
 .wrap { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 32px 16px; }
 .card { width: 100%; max-width: 440px; background: var(--panel); border: 1px solid var(--line); border-radius: 18px; overflow: hidden; }
-.icon { display: block; width: 100%; height: 220px; object-fit: contain; background: #151518; padding: 20px; box-sizing: border-box; }
+.icon { display: block; width: 100%; height: 170px; object-fit: contain; background: #151518; padding: 14px; box-sizing: border-box; }
 .body { padding: 16px 18px 18px; }
 .domain { color: var(--muted); font-size: 13px; margin-bottom: 6px; }
 .body h1 { font-size: 20px; margin: 0 0 8px; }
